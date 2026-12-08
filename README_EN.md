@@ -23,7 +23,13 @@ Everyone is raising AI agents on their desktops right now — **OpenClaw**, **De
 
 **ArthurBot** breaks them out of the chat box with real DIY hardware: **strap a spare Android phone (like an old Xiaomi Mi 9) horizontally onto a single-axis yaw gimbal as its face and brain, stack a custom 100×100mm 4-layer backplane PCB, a blue 3S Li-ion pack, and four encoder wheels behind it on brass standoffs, and crown it with a black 360° lidar puck like a tiny top hat.**
 
-When those soft pink-lavender OLED eyes light up on your desk (or perched safely on a jar during wheels-off-ground testing) and turn to look at you, your agent stops being a chat tab and becomes a real physical companion. Plug in **"DaFeiYu", OpenClaw, DeepSeek, Qwen, Claude, Gemini, or any OpenAI-compatible LLM/VLM** — and let deterministic `:core` code plus real hardware fuses keep everything safe.
+When those soft pink-lavender OLED eyes light up on your desk (or perched safely on a jar during wheels-off-ground testing) and turn to look at you, your agent stops being a chat tab and becomes a real physical companion.
+
+<p align="center">
+  <img src="docs/images/arthurbot-hero.webp" alt="ArthurBot Studio Desk Preview" width="88%" />
+</p>
+
+Plug in **"DaFeiYu", OpenClaw, DeepSeek, Qwen, Claude, Gemini, or any OpenAI-compatible LLM/VLM** — and let deterministic `:core` code plus real hardware fuses keep everything safe.
 
 > **Core Rule: Let the LLM be fun; let deterministic code and hardware fuses keep everyone safe.**  
 > Hardware carries a **4A main fuse + dual 2A motor fuses + 250ms firmware lease watchdog**; software `:core` locks down instant `STOP`, dead-man anti-restart, and fail-closed permits under **2,228 JVM unit tests**.
@@ -100,6 +106,17 @@ To eliminate messy jumper wires, the complete **AETHER-01 Backplane V1** EasyEDA
 
 ---
 
+## FM1828 360° Lidar & Adapter Wiring (~$3 Salvaged Vacuum Lidar)
+
+The cylindrical black "top hat" is a salvaged **Ecovacs DEEBOT FM1828** 360° lidar (~$3–4 on surplus markets), wired to the AETHER-01 backplane's dedicated `J15` UART1 header:
+
+- **Power (Critical)**: Rated **5V / 0.35A** — power `VCC` from a regulated **external 5V rail** (≥1A headroom for motor spin-up) with common `GND`. **Never power FM1828 from `J15.1` (3.3V only).**
+- **UART & Protocol**: **3.3V TTL, `460800 8N1`**, 62-byte frames (`0xFA` header, index `0xA0..0xF9`, 16 distance samples/frame = **1,440 pts/rev at 0.25°**, ~4.5–5 Hz).
+- **V1 Backplane `J15` Pin-Swap Note**: On AETHER-01 V1, `J15.3/J15.4` (`GPIO12/13`) are soldered swapped vs. silkscreen; firmware defaults to `MIBOT_FM1828_RX_PIN=12` / `MIBOT_FM1828_TX_PIN=13` for 100% full sweeps out of the box (override via `-D` flags if re-soldered).
+- **Build & Calibration**: Enable with `-DMIBOT_FM1828_ENABLED=1`; start/stop via `$` → `startlds$` / `stoplds$`. Mount geometry (`forwardMm`, `leftMm`, `yawMilliDeg`, `direction: +1|-1`) can be written over HTTP (`POST /api/lidar/map/config`) and persisted in NVS to drive `FM1828LocalGrid`, `FM1828ObstacleGuard`, and pose-paired sweep fusion.
+
+---
+
 ## 5-Step Assembly & Bring-Up
 
 1. **Print 1:1 Paper Template & Assemble Frame**: Print the 1:1 template at 100% scale, solder `RN1` and headers (plugging modules in to align before soldering), mount motors (`+X` forward, `+Y` left, `+Z` up), keep the ESP32-S3 antenna clear of metal/wires, and mount the gimbal + phone centered up front.
@@ -119,9 +136,14 @@ To eliminate messy jumper wires, the complete **AETHER-01 Backplane V1** EasyEDA
 
 ---
 
-## Software Highlights, Safety & License
+## Detailed Software Capabilities
 
-- **Agent Physical Body**: OpenAI-compatible Chat/Vision routing, Canonical Skill protocol, and deterministic no-model safe fallback.
-- **60fps Face & Procedural Sound**: 18 idle expressions, 19 interactive 60fps vector props (`FaceVectorPropsRenderer` + `GAZE_TRACK`), model-invented expressions & embodied shows (`CustomExpressionRegistry` / `CustomEmbodiedShow`), and 24kHz procedural micro-sounds (`ArthurSoundSynthesizer`).
-- **Safety Core (`:core`, 2,228 Unit Tests)**: `SafetyGate`, `SafetyValidator`, `MotionHandoff`, `CountGoalDriver`/`CountGoalTask`, and `AutonomousLoop`.
+<p align="center">
+  <img src="docs/images/arthurbot-expressions.webp" alt="ArthurBot 60fps OLED Expressions and Vector Props" width="88%" />
+</p>
+
+- **Plug-and-Play Body for "DaFeiYu", OpenClaw & Any LLM/VLM**: OpenAI-compatible Chat/Vision routing with SSE early TTS (starts speaking before full generation finishes), Canonical Skill protocol, offline intent fallback (`OfflineIntentRouter`), and deterministic no-model safe fallback.
+- **60fps Expressive OLED Face & 24kHz Procedural Micro-Sounds**: 18 idle expressions, 19 expression-interactive 60fps vector props (`FaceVectorPropsRenderer` + `GAZE_TRACK` eye tracking), model-invented parametric expressions & doodles (`CustomExpressionRegistry`), multi-step embodied shows (`CustomEmbodiedShow` + `playMelody`), and 10 real-time synthesized robotic micro-sounds (`ArthurSoundSynthesizer`).
+- **Memory, Continuous Drives & Multi-Modal Sensing**: Working memory, 2-gram recall with fuzzy deduplication, continuous mood/energy drives, sleep consolidation, `SemanticObjectMap` + object-movement detective (`ObjectMoveEvent`), `AmbientEnvSensorMonitor` (light & music beat), MiDaS depth, EfficientDet-Lite0 detection, and on-device multi-speaker voiceprint/face recognition framework with owner privacy isolation.
+- **Deterministic Safety Core (`:core`, 2,228 Unit Tests Passing)**: Instant `STOP` latch, `MotionHandoff` dead-man anti-restart, `SafetyGate`/`SafetyValidator` fail-closed permits, `CountGoalDriver`/`CountGoalTask` 250ms firmware lease watchdog, and `AutonomousLoop` rollback.
 - **Safety Disclaimer & License**: Physical Li-ion batteries, motors, lidar, and gimbals carry real hazards — never skip fuses, continuity checks, or wheels-off-ground testing. Provided **"AS IS"** under **[GNU GPL-3.0](LICENSE)** without warranty; report security/safety issues via [`SECURITY.md`](SECURITY.md) and see [`CONTRIBUTING.md`](CONTRIBUTING.md) to contribute.

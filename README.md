@@ -25,6 +25,10 @@
 
 当你把它放在书桌上（或者像调试时那样架在一个小瓶子上让四轮悬空），那对粉紫色的发光大眼睛亮起来、转过头看着你眨眨眼的时候，它就不再是一段冷冰冰的代码，而是一个真的住在你屋里的赛博小搭子。
 
+<p align="center">
+  <img src="docs/images/arthurbot-hero.webp" alt="ArthurBot 桌面实机概念照" width="88%" />
+</p>
+
 你可以直接拿它当**「大肥鱼」的实体具身身体**，也可以接 OpenClaw、DeepSeek、Qwen、Claude、Gemini 或任何 OpenAI 兼容的本地/云端大模型——让它听你说话、看你的房间、记住东西放哪儿、主动巡逻，甚至自己编新表情和三联小剧场逗你乐。
 
 > **我们的铁律：大模型负责有趣，确定性代码 + 硬件保险丝负责保命。**  
@@ -116,6 +120,21 @@
 
 ---
 
+## FM1828 360° 激光雷达与雷达板接线指南（¥20 级拆机雷达）
+
+顶上那顶黑色“小礼帽”用的是**科沃斯 DEEBOT 扫地机拆机雷达 FM1828**（二手市场 ¥20 左右就能淘到，性价比极高），直接接在 AETHER-01 背板的 `J15` 独立串口上：
+
+| 参数 / 接线项 | 实测规格与说明 |
+| :--- | :--- |
+| **雷达板焊盘** | 常见 4 焊盘 `GND / TX / RX / VCC`（**焊前务必用万用表核对针序**，勿仅凭照片盲焊） |
+| **供电红线（关键！）** | 铭牌 **5V / 0.35A**，必须从 5V 降压轨单独取电（预留 ≥1A 启动余量），**严禁接背板 `J15.1` 的 3.3V**！ESP32 与雷达必须共地 |
+| **串口与帧协议** | **3.3V TTL UART，`460800 8N1`**；每帧 62 字节（`FA` 帧头 + 索引 `A0..F9` + 转速 + 16 点距离 mm + 校验和），每圈 **1,440 点（0.25° 分辨率）**，约 4.5–5 Hz |
+| **V1 背板 J15 反接说明** | AETHER-01 V1 丝印标 `J15.3=GPIO12(TX)`、`J15.4=GPIO13(RX)`，但实测 V1 板焊反；固件已默认软件互换为 `RX=GPIO12 / TX=GPIO13`（实测 100% 满帧扫图）。若你重焊或改 V2 板，编译加 `-DMIBOT_FM1828_RX_PIN=13 -DMIBOT_FM1828_TX_PIN=12` 即可 |
+| **启用与扫图命令** | 编译加 `-DMIBOT_FM1828_ENABLED=1` 开启驱动；默认开机不自启，由 App 发送 `$` → 2s 后发 `startlds$` 启动、`stoplds$` 停止（部分样机停机后需断 5V 重上电再启） |
+| **免 USB 几何标定** | 支持通过 `POST /api/lidar/map/config` 写入安装偏移（`forwardMm` / `leftMm` / `yawMilliDeg` / `direction: +1|-1`）并持久化至 NVS，直接驱动局部占据栅格（`FM1828LocalGrid`）、前向障碍物保护（`FM1828ObstacleGuard`）与位姿-扫描同拍融合 |
+
+---
+
 ## 手把手组装与点亮 5 步走
 
 ### Step 1：打印纸样、焊背板与机械装配
@@ -155,12 +174,33 @@
 
 ---
 
-## 软件核心能力一览
+## 软件核心功能详解（它到底有多聪明、多好玩？）
 
-- **随时当「大肥鱼」/ OpenClaw / 任意 Agent 的实体身体**：标准 OpenAI-compatible Chat/Vision 接口 + Canonical Skill 具身协议 + 断网/无模型自动安全降级。
-- **有生命感的 60fps 交互脸与程序化微音效**：18 种待机表情、19 种 60fps 实时互动矢量道具（`FaceVectorPropsRenderer` + `GAZE_TRACK` 眼神追随）、模型自创参数化表情与三联小剧场（`CustomExpressionRegistry` / `CustomEmbodiedShow`）、24kHz 程序化机器人微音效（`ArthurSoundSynthesizer`）。
-- **记忆、连续驱力与环境感知**：工作记忆、中文 2-gram 召回、连续情绪/能量驱力、语义物体地图（`SemanticObjectMap`）、环境光与音乐节拍感知（`AmbientEnvSensorMonitor`）、端侧 MiDaS 深度估计与 EfficientDet-Lite0 目标检测。
-- **2,228 个 JVM 单测守护的安全核心（`:core`）**：`SafetyGate` / `SafetyValidator`、`MotionHandoff`（死人开关防误重启）、`CountGoalDriver` / `CountGoalTask`（250ms 固件租约看门狗）、`AutonomousLoop`（Sense → Plan → Act → Observe + 异常回滚 STOP）。
+<p align="center">
+  <img src="docs/images/arthurbot-expressions.webp" alt="ArthurBot 60fps 表情与大肥鱼矢量道具展示" width="88%" />
+</p>
+
+### 1. 给「大肥鱼」/ OpenClaw / 任意大模型 Agent 当实体身体
+- **OpenAI 兼容接入 + 流式早播报（SSE Early TTS）**：填上你的 DeepSeek / OpenClaw / 本地 Ollama / 任意 OpenAI 兼容接口即可“上身”；云端思考还没完全吐完，首句语音就已经响起来，告别干等。
+- **结构化具身技能协议（Canonical Skill）**：模型不直接碰电机 PWM，而是输出受控动作（前进/转向/云台转头/拍画面看世界/多地标巡检/说话/换表情），由运行时统一鉴权、排队、打断与回执。
+- **断网 / 离线兜底**：支持端侧意图路由（`OfflineIntentRouter`）与无模型安全降级——断网也能听懂基本指令，云端超时绝不胡乱猜词乱跑。
+
+### 2. 60fps 有生命感的交互脸 + 24kHz 程序化微音效
+- **动态表情与互动矢量道具**：内置 **18 种待机表情** + **19 种 60fps 实时互动矢量道具**（`FaceVectorPropsRenderer`），支持 `GAZE_TRACK` 眼神追随、眨眼与呼吸微动。
+- **AI 自己造表情、自己排“小剧场”**：大模型可以现场发明新参数化表情与矢量涂鸦（`CustomExpressionRegistry`），还能把「台词 + 表情 + 云台/底盘编舞 + 旋律（`playMelody`）」打包成沉浸式**三联小剧场**（`CustomEmbodiedShow`）。
+- **24kHz 程序化机器人微音效（`ArthurSoundSynthesizer`）**：无需外部音频素材包，实时合成思考嘀咕、开心啾啾、好奇、警示等 10 种细腻机器人拟声。
+
+### 3. 长期记忆、连续驱力与空间感知
+- **记忆与连续性格**：内置工作记忆、中文 2-gram 召回与模糊去重、连续能量/情绪驱力、夜间睡眠记忆整合与用户规则记忆（`UserRule`）。
+- **语义物体地图 & 物品移动侦探**：VLM 看到水杯、快递、耳机等物体会自动标注到 `SemanticObjectMap`，下次发现东西被挪走还能触发 `ObjectMoveEvent` 当一把小侦探。
+- **多模态环境感知**：结合 FM1828 360° 雷达建图/重定位/前向避障、手机环境光与音乐节拍监听（`AmbientEnvSensorMonitor`），以及端侧 MiDaS 深度估计与 EfficientDet-Lite0 目标检测。
+- **多成员识别与隐私隔离框架**：内置端侧轻量声纹（`SpeakerVerifier`）与本地人脸参考照预筛框架，支持区分主人与熟人/访客，并可在代码层对非主人说话人自动屏蔽私人提醒与敏感信息。
+
+### 4. 2,228 个 JVM 单测守护的确定性安全核心（`:core`）
+- **`STOP` 绝对优先**：随时急停立刻打断在途任务、同时刹停底盘与云台，并锁存 `motionStopLatch` 直到显式本地恢复。
+- **死人开关防误重启（`MotionHandoff`）**：按住控制时遇到 STOP、故障或固件重启，即使故障解除，不松手重新按绝不突然前冲。
+- **250ms 固件租约看门狗（`CountGoalDriver` / `CountGoalTask`）**：每条有限距离运动帧都绑定固件时钟绝对过期时间，断连或丢包自动刹停并如实上报 `LOST / FEEDBACK_STALE`。
+- **自主闭环与异常回滚（`AutonomousLoop`）**：严格按 `Sense → Plan → Act → Observe` 推进，每一步都过 `SafetyGate`，停滞或执行异常自动下发回滚 `STOP`。
 
 | 目录 / 模块 | 说明 |
 | :--- | :--- |
