@@ -1,0 +1,31 @@
+{
+  "date": "2026-10-20",
+  "status": "PASS_NATIVE_CONNECTIVITY_AND_INDEPENDENT_COPPER",
+  "base": "be9760794def319d8da0125bf17a1d881ce543ad",
+  "board_mm": [
+    100,
+    100
+  ],
+  "layers": 4,
+  "components": 32,
+  "nets": 55,
+  "connected_pins": 206,
+  "native_editor": "LCEDA Pro 4.1.78",
+  "live_drc": [],
+  "cold_reopen_drc": [],
+  "effective_copper_lines": 517,
+  "native_line_records": 519,
+  "vias": 49,
+  "ground_pours": 4,
+  "baseline_connection_errors": 0,
+  "remaining_connection_errors": 0,
+  "final_drc_pass": true,
+  "production_ready": true,
+  "independent_geometry": "physical-clearance.json",
+  "pending": null,
+  "refresh_method": "Cold-open saved native folder, reapply identical rotations to all 32 components, rebuild four pours, strict native connectivity check; independent exact native geometry clearance/copper-contact graph.",
+  "limitation": "Headless native DRC does not reliably report physical shorts; independent checker required. Physical assembly and thermal tests not run.",
+  "physical_assembly": "NOT_RUN",
+  "order_submitted": false,
+  "track_via_board_edge_min_mm": 0.39309040000000306
+}

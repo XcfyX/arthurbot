@@ -1,83 +1,103 @@
-# ArthurBot（阿瑟）— 给你的 AI 和「大肥鱼」装上一副会跑、会看、有表情的实体身体
+<p align="center">
+  <img src="docs/images/arthurbot-banner.svg" alt="ArthurBot Banner" width="100%" />
+</p>
+
+<h1 align="center">ArthurBot（阿瑟）— 给你的 AI 和「大肥鱼」装上一副会跑、会看、有表情的实体身体</h1>
 
 <p align="center">
   <b>简体中文</b> | <a href="README_EN.md">English</a>
 </p>
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Core CI](https://github.com/XcfyX/arthurbot/actions/workflows/ci.yml/badge.svg)](https://github.com/XcfyX/arthurbot/actions/workflows/ci.yml)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3"></a>
+  <a href="https://github.com/XcfyX/arthurbot/actions/workflows/ci.yml"><img src="https://github.com/XcfyX/arthurbot/actions/workflows/ci.yml/badge.svg" alt="Core CI"></a>
+  <img src="https://img.shields.io/badge/Hardware-ESP32--S3%20%2B%20Android-brightgreen.svg" alt="Hardware">
+  <img src="https://img.shields.io/badge/PCB-JLCPCB%20100x100mm%204--Layer-orange.svg" alt="JLCPCB 4-Layer">
+</p>
 
 ---
 
-## 这到底是个什么项目？
+## 为什么会折腾出这台小车？
 
-最近大家都在电脑里养**「大肥鱼」**（DeepSeek Harness / 鲸鱼娘）、养**「小龙虾」**（OpenClaw），给它们写人设、装记忆、配插件。但不管多聪明，它们大多还是被关在聊天框和屏幕桌宠里。
+最近大家都在电脑里养**「大肥鱼」**（DeepSeek Harness / 鲸鱼娘）、养**「小龙虾」**（OpenClaw），给它们写人设、装记忆、配插件。但不管聊得多热乎，它们始终被关在聊天框和屏幕桌宠里——你一合上笔记本，它就消失了。
 
-**ArthurBot（阿瑟）** 想干的事很简单：**拿一台吃灰的旧安卓手机 + 一块 ESP32-S3 四轮小车底盘，把你的 AI Agent 从屏幕里“放”出来。**
+**ArthurBot（阿瑟）** 就是为了打破这层玻璃屏而生的：**找一台吃灰的旧安卓手机（比如我桌上的小米 9），横着绑在单轴云台上当“脸”和“大脑”，背后用铜柱架起一块 10×10cm 的四层主背板、蓝皮 3S 锂电池和四个带编码器的橡胶小轮，顶上再顶一顶黑色的 360° 激光雷达“小礼帽”。**
 
-手机屏幕就是它的脸，前后摄像头是它的眼睛，麦克风和扬声器是它的耳朵和嘴，ESP32-S3 带着四轮编码器电机、360° 激光雷达、MPU6050 陀螺仪和头部水平云台当它的脖子与腿。你可以直接拿它当**「大肥鱼」的实体具身身体**，也可以接入 OpenClaw、DeepSeek、Qwen、Claude、Gemini 或任何 OpenAI 兼容大模型——让它真的能转头看你、在屋里巡逻、记住东西放哪儿了，甚至自己编表情和小剧场逗你乐。
+当你把它放在书桌上（或者像调试时那样架在一个小瓶子上让四轮悬空），那对粉紫色的发光大眼睛亮起来、转过头看着你眨眨眼的时候，它就不再是一段冷冰冰的代码，而是一个真的住在你屋里的赛博小搭子。
 
-> **设计原则：大模型负责有趣，确定性代码 + 硬件保险丝负责保命。**  
-> 物理层面有 4A 总保险 + 双路 2A 电机保险 + 250ms 固件看门狗；软件 `:core` 层把急停锁存、死人开关防误重启、Fail-Closed 许可校验全部写死，并用 **2,228 个 JVM 单元测试**持续验证。
+你可以直接拿它当**「大肥鱼」的实体具身身体**，也可以接 OpenClaw、DeepSeek、Qwen、Claude、Gemini 或任何 OpenAI 兼容的本地/云端大模型——让它听你说话、看你的房间、记住东西放哪儿、主动巡逻，甚至自己编新表情和三联小剧场逗你乐。
+
+> **我们的铁律：大模型负责有趣，确定性代码 + 硬件保险丝负责保命。**  
+> 永远不要指望写几句 Prompt 就能拦住大模型发疯把车开下桌子。ArthurBot 在硬件层上了 **4A 总保险 + 双路 2A 电机保险 + 250ms 固件看门狗**，在软件 `:core` 层把急停锁存、死人开关防误重启、Fail-Closed 许可全部写死，并用 **2,228 个 JVM 单元测试**持续看门。
 
 ---
 
-## 整机硬件方案与 BOM 清单
+## 整机长什么样？硬件与 BOM 清单
 
-没有硬件也能先跑 `./gradlew :core:test` 在纯仿真模式体验；如果你想亲手攒一台实车，下面是经过实测验证的完整硬件架构与参考物料清单：
+没有硬件也能先用 `./gradlew :core:test` 在纯仿真模式玩转全部安全与运动逻辑；如果你想亲手攒一台实车，下面是经过实测验证的完整硬件结构：
 
-### 整机物理结构
-- **头部（大脑 + 交互脸 + 眼睛 + 嘴）**：旧 Android 10+ 手机（参考小米 9 / Mi 9），固定在车顶的单轴水平云台上；通过 BLE GATT / Wi-Fi（W1 协议）控制底盘，通过 BLE 控制云台左右转头。
-- **颈部（单轴偏航云台）**：参考 **Philips DLK35102** 水平云台（仅支持左右偏航 ±90° 软限位，无物理俯仰轴）。
-- **躯干与底盘（动力 + 感知 + 保护）**：四轮独立直流减速编码器电机 + `AT8236 × 2` 双路驱动 + `ESP32-S3-DevKitC-1` 主控 + `MPU6050 (GY-521)` IMU + `FM1828` 360° 激光雷达 + 3S 锂电池与 5V/3.3V 降压电源板。
+### 整机解剖（从上到下、从前到后）
+1. **顶部的“小礼帽”（360° 激光雷达）**：`FM1828` 黑色圆柱激光雷达，用铜柱架在整车最高处，视野无遮挡，负责室内建图与避障。
+2. **最前面的“脸和脖子”（旧手机 + 单轴云台）**：旧 Android 10+ 手机（参考小米 9）横屏固定在白色的 **Philips DLK35102** 锥形水平云台上，OLED 黑屏亮起 60fps 粉紫双眼，左右 ±90° 转头看人。
+3. **中层“脊柱与神经”（AETHER-01 集中式背板）**：100×100mm 四层定制背板，插着 `ESP32-S3-DevKitC-1`、两块 `AT8236` 电机驱动、`MPU6050 (GY-521)` 陀螺仪、可选 `INA226` 电流计与 5V/3.3V 降压电源板。
+4. **底层“心脏与四肢”（3S 电池 + 四轮编码器底盘）**：蓝皮 3S 锂电池藏在底盘中段，四个白色电机座托着 4 颗带正交霍尔编码器的减速电机和粗纹橡胶轮，六芯彩虹线整齐插回背板。
 
 ### 核心物料清单（BOM）
 
-| 类别 | 推荐型号 / 规格 | 数量 | 说明与踩坑提示 |
+| 类别 | 推荐型号 / 规格 | 数量 | 实测说明与避坑建议 |
 | :--- | :--- | :---: | :--- |
-| 端侧算力与脸屏 | 旧 Android 10+ 手机（参考 Xiaomi Mi 9） | 1 | 建议带 OTG/蓝牙 5.0；屏幕朝前即机器人脸 |
-| 头部云台 | 单轴水平云台（参考 Philips DLK35102） | 1 | 手机支架夹持固定在底盘顶板中心；仅偏航 ±90° |
-| 底盘主控 | **ESP32-S3-DevKitC-1**（44 针） | 1 | 跑 `firmware/motor-bench/`，负责 PWM、PCNT 编码器、BLE/Wi-Fi 与看门狗 |
-| 电机驱动 | **AT8236** 双路直流 H 桥驱动模块 | 2 | 每块管 2 个轮子；固件默认 **24kHz Drive-Brake** 静音高扭矩模式 |
-| 四轮减速电机 | 直流减速电机 + 正交霍尔编码器（带 JST ZH 6P 线） | 4 | 7 PPR × 4 边沿 × 100:1 减速箱 = 理论 **2,800 CPR**（实测基准 `19.7104 counts/mm`，有效轮径约 45.2mm） |
-| 激光雷达 | **FM1828** 360° 激光雷达 | 1 | 3.3V UART 接入，装在无遮挡平面用于室内建图与避障 |
-| 姿态传感器 | **MPU6050（GY-521 模块）** | 1 | I2C 地址 `0x68`，负责转向闭环与航向保持（`YawControl`） |
-| 功率监测（选装） | **INA226**（R002 `0.002Ω` 分流模块） | 0 或 1 | 串联在电池总正极测整车电流与压降；不装时需用 20AWG 4A 旁路线短接 |
-| 电源与降压 | **3S 锂电池（带 BMS）** + 5V/3.3V 降压电源板 | 1 套 | 3S 电池直供电机母线，降压板输出 5V 与 3.3V 给 ESP32 与传感器 |
-| 过流保险 | **4A 总保险 × 1** + **2A 驱动支路保险 × 2**（≥32VDC） | 3 套 | 强烈建议保留外置保险座，别拿开发板和锂电池硬扛堵转 |
-| 结构件与线材 | 底盘车架、M3 铜柱（10mm/15mm）、20AWG 动力线、22AWG 电源线 | 1 套 | 动力线用 20AWG，5V/3.3V 回供用 22AWG，不要用细杜邦线跑大电流 |
+| 脸屏与大脑 | 旧 Android 10+ 手机（参考小米 9 / Mi 9） | 1 | OLED 屏效果最好（纯黑背景无背光漏光）；带蓝牙 5.0 |
+| 头部水平云台 | 单轴偏航云台（参考 **Philips DLK35102**） | 1 | 仅水平偏航 ±90°，手机横屏用扎带或夹具稳固固定 |
+| 底盘主控 | **ESP32-S3-DevKitC-1**（44 针） | 1 | 跑 `firmware/motor-bench/`，负责 24kHz PWM、PCNT 编码器与看门狗 |
+| 电机驱动 | **AT8236** 双路直流 H 桥驱动模块 | 2 | 每块驱动 2 个轮子；默认 **24kHz Drive-Brake**，安静且低速有力 |
+| 四轮编码器电机 | 直流减速电机 + 霍尔正交编码器（JST ZH 6P） | 4 | 7 PPR × 4 边沿 × 100:1 = 理论 **2,800 CPR**（实测基准 `19.7104 counts/mm`，有效轮径 ~45.2mm） |
+| 激光雷达 | **FM1828** 360° 激光雷达 | 1 | 3.3V UART 通信，用铜柱垫高至车顶无遮挡平面 |
+| 姿态传感器 | **MPU6050（GY-521 模块）** | 1 | I2C 地址 `0x68`，直针向下插入背板，用于转向闭环（`YawControl`） |
+| 功率监测（选装） | **INA226**（R002 `0.002Ω` 分流模块） | 0 或 1 | 串在电池总正极测整车电流；不装时用 20AWG 4A 旁路线短接 J29 |
+| 电池与降压 | **3S 锂电池（带 BMS）** + 5V/3.3V 降压板（参考鹿小班） | 1 套 | 电池直供电机母线，降压板用 7 根 22AWG 独立线回供 5V/3.3V/GND |
+| 三级过流保险 | **4A 总保险 ×1** + **2A 驱动支路保险 ×2**（≥32VDC） | 3 套 | 外置保险座，绝不让开发板或锂电池硬扛堵转电流 |
+| 结构与辅料 | 底盘亚克力/铝板、M3 铜柱（10mm/15mm）、20AWG/22AWG 软线 | 1 套 | 背板孔组 `86×58mm`；动力线用 20AWG，绝不用细杜邦线跑大电流 |
+
+> 完整背板接插件、排母、JST 座子与线材采购清单见 [`hardware/lceda-backplane-v1/BOM.md`](hardware/lceda-backplane-v1/BOM.md)（新增接插件与辅料预算约 100–180 元/套，不含复用模块与打板费）。
 
 ---
 
-## 接线图与 ESP32-S3 引脚定义
+## 嘉立创（JLCPCB / 立创 EDA）背板开源与打板指南
 
-以下引脚定义与 `firmware/motor-bench/motor_bench/Config.h` 100% 一致，直接照接即可刷固件起飞：
+为了告别满车飞线和杜邦线松动，我们把 **AETHER-01 集中式主背板 V1** 的立创 EDA 专业版工程、Gerber、BOM、原理图、1:1 实尺寸纸样和三页中文彩色装配图全部开源在 [`hardware/lceda-backplane-v1/`](hardware/lceda-backplane-v1/) 目录下！
 
-### 1. 电源树拓扑（3S 电池 + 三级保险）
+<p align="center">
+  <img src="hardware/lceda-backplane-v1/output/preview/PCB_top.png" alt="AETHER-01 PCB Top View" width="48%" />
+  <img src="hardware/lceda-backplane-v1/output/preview/assembly_2.png" alt="AETHER-01 Color Harness Assembly" width="48%" />
+</p>
 
-```text
-3S 锂电池 (+) ──[ 原装 BMS + 4A 总保险 ]──▶ BAT_RAW
-                                              │
-                              [ 可选：INA226 R002 总电流采样 ]
-                              (不装 INA 时用 20AWG 4A 短接线直通)
-                                              │
-                                             VBAT
-                    ┌─────────────────────────┼─────────────────────────┐
-                    ▼                         ▼                         ▼
-             [ 2A 支路保险 ]            [ 2A 支路保险 ]           [ 5V/3.3V 降压板 ]
-                    │                         │                         │
-             AT8236 驱动 #1            AT8236 驱动 #2         ┌─────────┴─────────┐
-              (左前 / 左后)             (右前 / 右后)         ▼                   ▼
-                                                      5V (双线并供 ESP32)  3.3V (传感器/编码器)
+> ⚠️ **硬核开源避坑声明（下单打板前必看！）**  
+> 本目录开源的 **V1 背板（AETHER-01）属于已验证通断与几何净空的首件工程候选**，实车装配中已确认存在两处待修订项：**① `AT8236` 排母存在镜像方向问题尚未修订；② 实际采样电阻（R010）接地回路需按你手头模块复核。**  
+> 因此**请勿把现成 Gerber 直接盲目下单重打**——建议先用 **立创 EDA 专业版** 打开 [`project/AETHER01_POWER_V1.epro2`](hardware/lceda-backplane-v1/project/AETHER01_POWER_V1.epro2)，按你手头 AT8236 实物核对并修正排母方向后，再重新导出 Gerber 到嘉立创下单！
 
-3S 锂电池 (-) ──▶ 公共 GND ──▶ AT8236 ×2 / 降压板 / ESP32-S3 / 传感器共地
-```
+### 嘉立创打板推荐参数（刚好卡 10×10cm 免费券档位）
 
-> **防反灌红线**：用 USB 线连电脑给 ESP32-S3 烧录/调试时，**务必先断开 3S 电池并拔掉外部 5V 供电跳帽**，严禁让外部 5V 降压板与电脑 USB 5V 并联反灌。
+| 打板项 | 推荐参数 | 说明 |
+| :--- | :--- | :--- |
+| **板子尺寸** | `100 × 100 mm` | 正好卡在嘉立创 10×10cm 免费打样上限内（是否免单以账户领券规则为准） |
+| **层数与板材** | **4 层板** / FR-4 | 内层完整地铜 + 大电流动力层（`VM_LEFT ≥ 3mm`、`VBAT ≥ 2.7mm`） |
+| **板厚与铜厚** | `1.6 mm` / 外层 `1 oz`、内层 `0.5 oz` | 适配 3.4mm 焊脚直立 JST ZH 座与整板 4A 连续设计负载 |
+| **表面工艺** | 常规 **OSP** 或 喷锡（HASL） | 全插件手工焊接，无细间距贴片芯片，新手一把电烙铁就能焊完 |
+| **工程与制造文件** | 立创 EDA 专业版工程：[`.epro2`](hardware/lceda-backplane-v1/project/AETHER01_POWER_V1.epro2)<br>Gerber 参考包：[`AETHER01_POWER_V1_Gerber.zip`](hardware/lceda-backplane-v1/output/gerber/AETHER01_POWER_V1_Gerber.zip)<br>原生原理图：[`Schematic_native.pdf`](hardware/lceda-backplane-v1/output/pdf/Schematic_native.pdf)<br>1:1 打印纸样：[`MiBot9_Backplane_V1_mounting_1to1.pdf`](hardware/lceda-backplane-v1/output/pdf/MiBot9_Backplane_V1_mounting_1to1.pdf)<br>三页中文装配图：[`AETHER01_Chinese_Assembly.pdf`](hardware/lceda-backplane-v1/output/pdf/AETHER01_Chinese_Assembly.pdf) | 下单前先 100% 原比例打印 1:1 纸样比对底盘孔距（`86×58mm`）与模块净空 |
 
-### 2. ESP32-S3 GPIO 引脚映射表
+---
 
-| 功能分组 | 通道 / 信号 | ESP32-S3 GPIO | 固件约定与备注 |
+## 电源树拓扑与 ESP32-S3 引脚定义
+
+<p align="center">
+  <img src="hardware/lceda-backplane-v1/output/preview/power-wiring.svg" alt="Power Wiring Diagram" width="92%" />
+</p>
+
+> **防反灌红线**：用 USB 线连电脑给 ESP32-S3 烧录/调试时，**务必先拔掉 3S 电池并拔下外部 5V 跳帽（JP1）**，严禁外部 5V 与电脑 USB 5V 并联反灌！
+
+### ESP32-S3 GPIO 引脚映射（与 `firmware/motor-bench/motor_bench/Config.h` 100% 同步）
+
+| 功能分组 | 信号 | ESP32-S3 GPIO | 固件约定与说明 |
 | :--- | :--- | :--- | :--- |
 | **左前轮 (LF)** | 电机 `IN1 / IN2` | `GPIO10` / `GPIO11` | `inverted = false` |
 | | 编码器 `A / B` | `GPIO39` / `GPIO40` | 正转计数必须为正 |
@@ -88,97 +108,75 @@
 | **右后轮 (RR)** | 电机 `IN1 / IN2` | `GPIO6` / `GPIO7` | `inverted = true`（对称安装反向） |
 | | 编码器 `A / B` | `GPIO4` / `GPIO5` | 与同轮电机保持相同反向位 |
 | **I2C 传感器** | `SDA / SCL` | `GPIO8` / `GPIO9` | 挂载 MPU6050 (`0x68`) + INA226 (选装) |
-| | `MPU_INT / INA_ALERT` | `GPIO38` / `GPIO47` | 中断与过流/欠压告警引脚 |
-| **UART 扩展** | `TX / RX` | `GPIO12` / `GPIO13` | 3.3V TTL，用于雷达或外设通信 |
+| | `MPU_INT / INA_ALERT` | `GPIO38` / `GPIO47` | 中断与告警脚 |
+| **UART 扩展** | `TX / RX` | `GPIO12` / `GPIO13` | 3.3V TTL（接 FM1828 雷达等） |
 | **预留舵机口** | `SERVO1 / SERVO2` | `GPIO14` / `GPIO21` | 5V 供电、3.3V 信号（硬件预留） |
 
-*注意：`GPIO0 / 3 / 19 / 20 / 45 / 46` 为启动/USB 特殊脚，`GPIO35–37` 为模组 Flash/PSRAM 保留脚，请勿挪作普通外设。*
-
-### 3. 六芯电机线束色序参考（JST ZH 6P）
-
-| 针位 | 常见线色 | 信号定义 | 注意事项 |
-| :---: | :---: | :--- | :--- |
-| 1 | 红 | `M2 / 驱动 OUT2` | 单触点额定 1A，焊座前先拿万用表核对通断 |
-| 2 | 黑 | `编码器 3.3V` | **严禁误接 5V 或电池 VBAT** |
-| 3 | 黄 | `编码器 B 相` | 接对应轮 `ENC_B` |
-| 4 | 绿 | `编码器 A 相` | 接对应轮 `ENC_A` |
-| 5 | 蓝 | `GND` | 与主板共地 |
-| 6 | 白 | `M1 / 驱动 OUT1` | 接 AT8236 对应输出 |
+*完整 44 针限制与六芯电机色序（红 M2 / 黑 3.3V / 黄 B / 绿 A / 蓝 GND / 白 M1）详见 [`hardware/lceda-backplane-v1/pin-table.md`](hardware/lceda-backplane-v1/pin-table.md) 与 [`assembly.md`](hardware/lceda-backplane-v1/assembly.md)。*
 
 ---
 
-## 手把手组装与首次上电 5 步走
+## 手把手组装与点亮 5 步走
 
-### Step 1：底盘与结构装配
-1. 将 4 个编码器减速电机固定在底盘上，统一车体坐标系：**`+X` 朝车头、`+Y` 朝左侧、`+Z` 朝上**。
-2. 用 M3 铜柱架起 ESP32-S3、两块 AT8236 与降压电源板；**ESP32-S3 天线区域上方与下方保持净空**，不要把电源板或粗金属线束压在天线上（否则 BLE/Wi-Fi 信号会暴跌）。
-3. 将 **MPU6050 (GY-521)** 刚性固定在车体上，记录芯片丝印朝向（参考背板装法为芯片 `+Y` 朝前、`+X` 朝右、`+Z` 朝上，映射为 `(X,Y,Z)=(imuY,-imuX,imuZ)`）。
-4. 将 **FM1828 雷达** 水平安装在视野无遮挡的平台；将 **单轴云台（DLK35102）+ 旧安卓手机** 稳固装在车顶居中位置，确保云台左右 ±90° 旋转时不会打到雷达或线束。
+### Step 1：打印纸样、焊背板与机械装配
+1. 关闭缩放 100% 打印 [`1:1 纸样`](hardware/lceda-backplane-v1/output/pdf/MiBot9_Backplane_V1_mounting_1to1.pdf)，核对 `100×100mm` 板框与 `86×58mm` 安装孔。
+2. 焊接背板时先焊 `RN1`（8×10k 共端排阻），再把排母套在 ESP32-S3 和 AT8236 上对齐点焊后拔下模块焊满；四个 `JST ZH 6P` 电机座**焊前先插上原装六芯线比对色序**。
+3. 固定四轮电机（车体坐标系 **`+X` 朝前、`+Y` 朝左、`+Z` 朝上**），用 M3 铜柱架起背板与雷达；**ESP32-S3 天线区上下保持净空**，别压金属板或粗线束；最后把水平云台（DLK35102）和旧手机装在车头正中。
 
-### Step 2：电源查短路与空载上电（最关键一步！）
-1. **先不要插 ESP32、AT8236 和传感器！** 用万用表蜂鸣档确认 `VBAT`、`5V`、`3.3V` 两两之间及对 `GND` 均无短路。
-2. 接上 3S 电池（经 4A 总保险），测降压板输出确为稳定 `5.0V` 与 `3.3V` 后**立即断电**。
-3. 断电后插上 ESP32-S3、AT8236（装好两路 2A 保险）与 MPU6050，核对六芯电机插头红/白仅通驱动输出、黑通 3.3V、蓝通 GND。
+### Step 2：空载查短路与低压试电（别跳过！）
+1. **不插任何模块！** 用万用表蜂鸣档确认 `VBAT`、`5V`、`3.3V` 对地和两两之间均无短路。
+2. 接 3S 电池（经 4A 总保险）测降压板确为稳定 `5.0V` 与 `3.3V`，随后**断电**再插上 ESP32-S3、AT8236（带两路 2A 保险）和 MPU6050。
 
-### Step 3：刷写 ESP32-S3 底盘固件
-1. 复制并按需修改 `firmware/motor-bench/motor_bench/CommSecrets.example.h` 与 `WifiSecrets.example.h`（切勿提交含真实密码的文件）。
-2. 使用 Arduino CLI 或 PlatformIO 编译并烧录 `firmware/motor-bench/motor_bench/motor_bench.ino` 到 ESP32-S3。
-3. 烧录前务必先在电脑上跑一遍固件 C++ 宿主机安全单测（位于 `firmware/motor-bench/tests/`）。
+### Step 3：刷写 ESP32-S3 固件
+1. 复制并配置 `firmware/motor-bench/motor_bench/CommSecrets.example.h` 与 `WifiSecrets.example.h`（切勿提交真实密码）。
+2. 用 Arduino CLI 或 PlatformIO 烧录 `firmware/motor-bench/motor_bench/motor_bench.ino`（烧录前先跑 `firmware/motor-bench/tests/` 里的 C++ 宿主机安全单测）。
 
-### Step 4：架空离地首测（严禁直接放地上！）
-1. **把小车架空让四个轮子完全悬空**，一人手按电源开关随时准备断电。
-2. 开机后通过串口或 App 依次给 LF / LR / RF / RR 发送低速点动指令，逐轮确认三件事：
-   - 给定正指令时，轮子确实朝**车头前进方向**滚动；
-   - 对应编码器读数同步为**正增长**（`Config.h` 编译期会检查软件极性一致性，物理 A/B 线接反则需调换）；
-   - 按下 `STOP` 或松开手控按钮时，电机在 250ms 内立即断电刹停。
+### Step 4：把小车架在杯子/盒子上做「四轮离地首测」
+1. **务必让四个轮子完全悬空离地**，手放总开关上随时可断电。
+2. 逐轮低速点动 `LF / LR / RF / RR`，确认：① 正指令向前滚；② 编码器计数正增长；③ 按 `STOP` 或松手后 250ms 内立即刹停。
 
-### Step 5：给手机装 App，让「大肥鱼」或你的 AI 上身
+### Step 5：给旧手机装 App，让「大肥鱼」或你的 AI 上身
 1. **零硬件先跑核心测试（只需 JDK 17+）**：
    ```bash
    git clone https://github.com/XcfyX/arthurbot.git
    cd arthurbot
    ./gradlew :core:test   # Windows 用 .\gradlew.bat :core:test
    ```
-2. **准备本地配置与语音依赖**：
+2. **准备本地配置与端侧语音依赖**：
    ```bash
    cp local.properties.example local.properties
-   # 填写你的 sdk.dir（切勿提交真实密钥）
    ```
-   从 [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)（Apache-2.0）下载 `sherpa-onnx-2.0.3.aar` 放入 `app/libs/`（已加入 `.gitignore`）。
-3. **编译安装 APK 到旧手机**：
+   填写 `sdk.dir`，并从 [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)（Apache-2.0）获取 `sherpa-onnx-2.0.3.aar` 放到 `app/libs/`（已加入 `.gitignore`）。
+3. **编译安装 Debug APK**：
    ```bash
    ./gradlew :app:assembleDebug
    ```
-4. 打开手机上的 ArthurBot App → 蓝牙/Wi-Fi 配对你的 ESP32-S3 底盘与云台 → 在设置/远程配置页填入你的 **「大肥鱼」/ OpenClaw / DeepSeek / 任意 OpenAI 兼容 API** → 把小车放回地面，喊一声它的名字，它就活过来了。
+4. 打开手机上的 ArthurBot → 蓝牙/Wi-Fi 连上底盘与云台 → 在设置/远程配置页填入你的**「大肥鱼」/ OpenClaw / DeepSeek / 任意 OpenAI 兼容 API** → 放回桌面，喊它一声，它就活过来了！
 
 ---
 
 ## 软件核心能力一览
 
-- **随时当「大肥鱼」/ OpenClaw / 任意大模型 Agent 的实体身体**：标准 OpenAI-compatible Chat/Vision 接口 + 结构化 Canonical Skill 协议 + 断网/无模型自动安全降级。
-- **有灵魂的 60fps 交互脸与微音效**：18 种动态待机表情、19 种 60fps 互动矢量道具（`FaceVectorPropsRenderer` + `GAZE_TRACK` 眼神追随）、AI 自创参数化表情与三联小剧场（`CustomExpressionRegistry` / `CustomEmbodiedShow`）、24kHz 实时程序化机器人微音效（`ArthurSoundSynthesizer`）。
-- **记忆、驱力与环境感知**：工作记忆、中文 2-gram 召回、连续情绪/能量驱力、语义物体地图（`SemanticObjectMap`）、环境光与音乐节拍感知（`AmbientEnvSensorMonitor`）、端侧 MiDaS 深度估计与 EfficientDet-Lite0 目标检测。
-- **2,228 个 JVM 单元测试守护的安全核心（`:core`）**：`SafetyGate` / `SafetyValidator`、`MotionHandoff`（死人开关防误重启）、`CountGoalDriver` / `CountGoalTask`（250ms 固件租约看门狗）、`AutonomousLoop`（Sense → Plan → Act → Observe + 异常回滚 STOP）。
-
-### 仓库目录结构
+- **随时当「大肥鱼」/ OpenClaw / 任意 Agent 的实体身体**：标准 OpenAI-compatible Chat/Vision 接口 + Canonical Skill 具身协议 + 断网/无模型自动安全降级。
+- **有生命感的 60fps 交互脸与程序化微音效**：18 种待机表情、19 种 60fps 实时互动矢量道具（`FaceVectorPropsRenderer` + `GAZE_TRACK` 眼神追随）、模型自创参数化表情与三联小剧场（`CustomExpressionRegistry` / `CustomEmbodiedShow`）、24kHz 程序化机器人微音效（`ArthurSoundSynthesizer`）。
+- **记忆、连续驱力与环境感知**：工作记忆、中文 2-gram 召回、连续情绪/能量驱力、语义物体地图（`SemanticObjectMap`）、环境光与音乐节拍感知（`AmbientEnvSensorMonitor`）、端侧 MiDaS 深度估计与 EfficientDet-Lite0 目标检测。
+- **2,228 个 JVM 单测守护的安全核心（`:core`）**：`SafetyGate` / `SafetyValidator`、`MotionHandoff`（死人开关防误重启）、`CountGoalDriver` / `CountGoalTask`（250ms 固件租约看门狗）、`AutonomousLoop`（Sense → Plan → Act → Observe + 异常回滚 STOP）。
 
 | 目录 / 模块 | 说明 |
 | :--- | :--- |
-| `firmware/` | ESP32-S3 固件源码（`motor-bench`）、GPIO 引脚配置（`Config.h`）、BLE/Wi-Fi W1 协议与 C++ 宿主机单元测试 |
+| `hardware/lceda-backplane-v1/` | AETHER-01 四层集中式背板立创 EDA 工程、Gerber、BOM、原理图、1:1 纸样与三页中文装配图 |
+| `firmware/` | ESP32-S3 固件（`motor-bench`）、`Config.h` 引脚配置、BLE/Wi-Fi W1 协议与 C++ 宿主机单元测试 |
 | `core/` | 纯 JVM/Kotlin 核心安全门禁、双链路接管、运动控制、传感器融合与 2,228 个仿真单元测试 |
 | `app/` | Android 客户端（去个性化后的 Arthur 交互框架、60fps 表情与音效、视觉感知、蓝牙/Wi-Fi 与云台控制） |
 | `host/` | 纯 JVM 远程宿主机服务与配置路由模块（零第三方传输依赖） |
-| `.github/workflows/ci.yml` | GitHub Actions 自动 CI（每次 push/PR 自动运行 `:core:test`） |
 
 ---
 
 ## 安全与免责声明
 
-- 本项目涉及真实锂电池供电、直流电机驱动、激光雷达及机械云台控制，存在电气与机械物理风险。**严禁跳过保险丝、空载测短路和离地测试环节直接落地运行。**
-- 本项目依据 GNU GPL-3.0 协议按“现状（AS IS）”提供，不附带任何明示或暗示的担保；一切物理组装、接线与运行风险由使用者自行承担。
-- 发现安全漏洞或可绕过安全门禁的缺陷，请按 [`SECURITY.md`](SECURITY.md) 私密上报。
+本项目涉及真实 3S 锂电池供电、直流电机驱动、激光雷达及机械云台控制，存在电气与机械物理风险。**严禁跳过保险丝、空载测短路和四轮离地测试环节直接落地运行。** 本项目依据 GNU GPL-3.0 协议按“现状（AS IS）”提供，不附带任何明示或暗示的担保；一切打板、焊接、组装与运行风险均由使用者自行承担。安全漏洞请按 [`SECURITY.md`](SECURITY.md) 私密上报。
 
 ## 开源协议与贡献
 
-- **协议**：**[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**。欢迎复刻、魔改底盘或给你的 AI 装上实体身体；基于本项目的修改或衍生分发须同样以 GPL-3.0 开源。
-- **贡献**：欢迎提 Issue 与 PR，提交前请阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md) 并确保 `./gradlew :core:test` 全绿。
+- **协议**：**[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**。欢迎复刻、魔改背板或给你的 AI 装上实体身体；基于本项目的修改或衍生分发须同样以 GPL-3.0 开源。
+- **贡献**：欢迎提 Issue 与 PR（特别是改进 V2 背板、适配新底盘或新表情道具！），提交前请阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md) 并确保 `./gradlew :core:test` 全绿。

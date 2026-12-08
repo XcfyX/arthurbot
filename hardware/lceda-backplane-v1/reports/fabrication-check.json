@@ -1,0 +1,98 @@
+{
+  "date": "2026-10-20",
+  "physical_clearance_errors": 0,
+  "saved_native_project": true,
+  "components": 32,
+  "nets": 55,
+  "connected_pins": 206,
+  "net_parity": "PASS",
+  "power_min_width_mm": {
+    "+5V_EXT": 1.500124,
+    "BAT_RAW": 1.9999959999999999,
+    "RR_OUT1": 1.500124,
+    "VM_LEFT": 1.500124,
+    "LR_OUT1": 1.500124,
+    "RF_OUT2": 1.500124,
+    "VM_RIGHT": 1.500124,
+    "LR_OUT2": 1.500124,
+    "RF_OUT1": 1.5000224,
+    "LF_OUT2": 1.500124,
+    "VBAT": 2.69999968,
+    "RR_OUT2": 1.500124,
+    "LF_OUT1": 1.500124
+  },
+  "stack_mm": 1.6,
+  "vias": 49,
+  "via_hole_mm": [
+    0.3,
+    0.8128,
+    1.2192
+  ],
+  "via_pad_mm": [
+    0.6096,
+    1.8288,
+    2.6416
+  ],
+  "ground_pours": 4,
+  "copper_layers": 4,
+  "outer_copper_oz": 1,
+  "inner_copper_oz": 0.5,
+  "ground_islands_preserved": false,
+  "geometry_checks": "PASS",
+  "production_ready": true,
+  "pending": null,
+  "bottom_silk_physical_readability": "mirrored in top-view Gerber; reviewed",
+  "board_mm": [
+    100,
+    100
+  ],
+  "mounting_holes_diameter_mm": 3.5,
+  "mounting_holes_mm": [
+    [
+      7.0,
+      5.0
+    ],
+    [
+      93.0,
+      5.0
+    ],
+    [
+      7.0,
+      63.0
+    ],
+    [
+      93.0,
+      63.0
+    ],
+    [
+      43.0,
+      10.65
+    ],
+    [
+      96.5,
+      10.65
+    ],
+    [
+      43.0,
+      31.15
+    ],
+    [
+      96.5,
+      31.15
+    ]
+  ],
+  "copper_areas": {
+    "Gerber_TopLayer.GTL": 77,
+    "Gerber_InnerLayer1.G1": 79,
+    "Gerber_InnerLayer2.G2": 80,
+    "Gerber_BottomLayer.GBL": 79
+  },
+  "gerber_sha256": "012823751eed32e6661d4a4287c3b11f1bc6d238499a0ea47de187b0952ceaac",
+  "native_line_records": 519,
+  "physical_assembly": "NOT_RUN",
+  "total_continuous_design_A": 4,
+  "dc_jack_rating_A": 5,
+  "mechanical_envelopes": "PASS_WITH_STATED_HARNESS_INSTALLATION",
+  "thermal_stall_vibration": "NOT_RUN",
+  "order_submitted": false
+}

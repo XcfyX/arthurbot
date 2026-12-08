@@ -1,0 +1,457 @@
+{
+  "base": "89bd9e3ac862bd6586a8112ae9b32b912b2d2267",
+  "refresh_method": "Reapply identical rotation to all components in a verification copy; rebuild pours and run strict native DRC",
+  "connection_errors": 90,
+  "errors": [
+    [
+      "Connection Error",
+      "LF_ENC_A",
+      "(LF_ENC_A): J21_9"
+    ],
+    [
+      "Connection Error",
+      "LF_ENC_A",
+      "(LF_ENC_A): U1_R9"
+    ],
+    [
+      "Connection Error",
+      "LR_ENC_B",
+      "(LR_ENC_B): J21_5"
+    ],
+    [
+      "Connection Error",
+      "LR_ENC_B",
+      "(LR_ENC_B): U1_R5"
+    ],
+    [
+      "Connection Error",
+      "I2C_SDA",
+      "(I2C_SDA): U1_L12"
+    ],
+    [
+      "Connection Error",
+      "I2C_SDA",
+      "(I2C_SDA): J20_12"
+    ],
+    [
+      "Connection Error",
+      "I2C_SDA",
+      "(I2C_SDA): U5_4"
+    ],
+    [
+      "Connection Error",
+      "I2C_SCL",
+      "(I2C_SCL): J20_15"
+    ],
+    [
+      "Connection Error",
+      "I2C_SCL",
+      "(I2C_SCL): U1_L15"
+    ],
+    [
+      "Connection Error",
+      "INA_ALERT_N",
+      "(INA_ALERT_N): U1_R17"
+    ],
+    [
+      "Connection Error",
+      "INA_ALERT_N",
+      "(INA_ALERT_N): J21_17"
+    ],
+    [
+      "Connection Error",
+      "UART_TX",
+      "(UART_TX): U1_L18"
+    ],
+    [
+      "Connection Error",
+      "UART_TX",
+      "(UART_TX): J20_18"
+    ],
+    [
+      "Connection Error",
+      "UART_RX",
+      "(UART_RX): U1_L19"
+    ],
+    [
+      "Connection Error",
+      "UART_RX",
+      "(UART_RX): J20_19"
+    ],
+    [
+      "Connection Error",
+      "VM_LEFT",
+      "(VM_LEFT): U3_6"
+    ],
+    [
+      "Connection Error",
+      "VM_LEFT",
+      "(VM_LEFT): J16_1"
+    ],
+    [
+      "Connection Error",
+      "VM_RIGHT",
+      "(VM_RIGHT): U4_9"
+    ],
+    [
+      "Connection Error",
+      "VM_RIGHT",
+      "(VM_RIGHT): J17_1"
+    ],
+    [
+      "Connection Error",
+      "RR_ENC_B",
+      "(RR_ENC_B): U1_L5"
+    ],
+    [
+      "Connection Error",
+      "RR_ENC_B",
+      "(RR_ENC_B): J20_5"
+    ],
+    [
+      "Connection Error",
+      "RR_ENC_A",
+      "(RR_ENC_A): U1_L4"
+    ],
+    [
+      "Connection Error",
+      "RR_ENC_A",
+      "(RR_ENC_A): J20_4"
+    ],
+    [
+      "Connection Error",
+      "ESP_3V3",
+      "(ESP_3V3): U1_L1"
+    ],
+    [
+      "Connection Error",
+      "ESP_3V3",
+      "(ESP_3V3): J20_1"
+    ],
+    [
+      "Connection Error",
+      "RR_IN1",
+      "(RR_IN1): U1_L6"
+    ],
+    [
+      "Connection Error",
+      "RR_IN1",
+      "(RR_IN1): J20_6"
+    ],
+    [
+      "Connection Error",
+      "RR_IN2",
+      "(RR_IN2): U1_L7"
+    ],
+    [
+      "Connection Error",
+      "RR_IN2",
+      "(RR_IN2): J20_7"
+    ],
+    [
+      "Connection Error",
+      "RF_ENC_A",
+      "(RF_ENC_A): U1_L8"
+    ],
+    [
+      "Connection Error",
+      "RF_ENC_A",
+      "(RF_ENC_A): J20_8"
+    ],
+    [
+      "Connection Error",
+      "RF_ENC_B",
+      "(RF_ENC_B): U1_L9"
+    ],
+    [
+      "Connection Error",
+      "RF_ENC_B",
+      "(RF_ENC_B): J20_9"
+    ],
+    [
+      "Connection Error",
+      "RF_IN1",
+      "(RF_IN1): U1_L10"
+    ],
+    [
+      "Connection Error",
+      "RF_IN1",
+      "(RF_IN1): J20_10"
+    ],
+    [
+      "Connection Error",
+      "RF_IN2",
+      "(RF_IN2): U1_L11"
+    ],
+    [
+      "Connection Error",
+      "RF_IN2",
+      "(RF_IN2): J20_11"
+    ],
+    [
+      "Connection Error",
+      "LF_IN1",
+      "(LF_IN1): U1_L16"
+    ],
+    [
+      "Connection Error",
+      "LF_IN1",
+      "(LF_IN1): J20_16"
+    ],
+    [
+      "Connection Error",
+      "LR_IN2",
+      "(LR_IN2): J21_6"
+    ],
+    [
+      "Connection Error",
+      "LR_IN2",
+      "(LR_IN2): U1_R6"
+    ],
+    [
+      "Connection Error",
+      "LR_IN1",
+      "(LR_IN1): J21_7"
+    ],
+    [
+      "Connection Error",
+      "LR_IN1",
+      "(LR_IN1): U1_R7"
+    ],
+    [
+      "Connection Error",
+      "MPU_INT",
+      "(MPU_INT): U1_R10"
+    ],
+    [
+      "Connection Error",
+      "MPU_INT",
+      "(MPU_INT): J21_10"
+    ],
+    [
+      "Connection Error",
+      "+5V_EXT",
+      "(+5V_EXT): J9_1"
+    ],
+    [
+      "Connection Error",
+      "+5V_EXT",
+      "(+5V_EXT): J9_2"
+    ],
+    [
+      "Connection Error",
+      "+5V_EXT",
+      "(+5V_EXT): J23_3"
+    ],
+    [
+      "Connection Error",
+      "+5V_EXT",
+      "(+5V_EXT): J22_3"
+    ],
+    [
+      "Connection Error",
+      "VBAT",
+      "(VBAT): J29_2"
+    ],
+    [
+      "Connection Error",
+      "VBAT",
+      "(VBAT): J17_2"
+    ],
+    [
+      "Connection Error",
+      "SERVO2_SIG",
+      "(SERVO2_SIG): U1_R18"
+    ],
+    [
+      "Connection Error",
+      "SERVO2_SIG",
+      "(SERVO2_SIG): J21_18"
+    ],
+    [
+      "Connection Error",
+      "SERVO2_SIG",
+      "(SERVO2_SIG): J24_4"
+    ],
+    [
+      "Connection Error",
+      "LF_IN2",
+      "(LF_IN2): U1_L17"
+    ],
+    [
+      "Connection Error",
+      "LF_IN2",
+      "(LF_IN2): J20_17"
+    ],
+    [
+      "Connection Error",
+      "ESP_EN",
+      "(ESP_EN): J20_3"
+    ],
+    [
+      "Connection Error",
+      "ESP_EN",
+      "(ESP_EN): U1_L3"
+    ],
+    [
+      "Connection Error",
+      "GPIO3_STRAP",
+      "(GPIO3_STRAP): J20_13"
+    ],
+    [
+      "Connection Error",
+      "GPIO3_STRAP",
+      "(GPIO3_STRAP): U1_L13"
+    ],
+    [
+      "Connection Error",
+      "GPIO46_STRAP",
+      "(GPIO46_STRAP): J20_14"
+    ],
+    [
+      "Connection Error",
+      "GPIO46_STRAP",
+      "(GPIO46_STRAP): U1_L14"
+    ],
+    [
+      "Connection Error",
+      "SERVO1_SIG",
+      "(SERVO1_SIG): J20_20"
+    ],
+    [
+      "Connection Error",
+      "SERVO1_SIG",
+      "(SERVO1_SIG): U1_L20"
+    ],
+    [
+      "Connection Error",
+      "SERVO1_SIG",
+      "(SERVO1_SIG): J24_3"
+    ],
+    [
+      "Connection Error",
+      "SERVO1_SIG",
+      "(SERVO1_SIG): J25_3"
+    ],
+    [
+      "Connection Error",
+      "ESP_5V_IN",
+      "(ESP_5V_IN): J20_21"
+    ],
+    [
+      "Connection Error",
+      "ESP_5V_IN",
+      "(ESP_5V_IN): U1_L21"
+    ],
+    [
+      "Connection Error",
+      "ESP_5V_IN",
+      "(ESP_5V_IN): JP1_2"
+    ],
+    [
+      "Connection Error",
+      "UART0_TX",
+      "(UART0_TX): J21_2"
+    ],
+    [
+      "Connection Error",
+      "UART0_TX",
+      "(UART0_TX): U1_R2"
+    ],
+    [
+      "Connection Error",
+      "UART0_RX",
+      "(UART0_RX): J21_3"
+    ],
+    [
+      "Connection Error",
+      "UART0_RX",
+      "(UART0_RX): U1_R3"
+    ],
+    [
+      "Connection Error",
+      "GPIO37_RSVD",
+      "(GPIO37_RSVD): J21_11"
+    ],
+    [
+      "Connection Error",
+      "GPIO37_RSVD",
+      "(GPIO37_RSVD): U1_R11"
+    ],
+    [
+      "Connection Error",
+      "GPIO36_RSVD",
+      "(GPIO36_RSVD): J21_12"
+    ],
+    [
+      "Connection Error",
+      "GPIO36_RSVD",
+      "(GPIO36_RSVD): U1_R12"
+    ],
+    [
+      "Connection Error",
+      "GPIO35_RSVD",
+      "(GPIO35_RSVD): J21_13"
+    ],
+    [
+      "Connection Error",
+      "GPIO35_RSVD",
+      "(GPIO35_RSVD): U1_R13"
+    ],
+    [
+      "Connection Error",
+      "GPIO0_STRAP",
+      "(GPIO0_STRAP): J21_14"
+    ],
+    [
+      "Connection Error",
+      "GPIO0_STRAP",
+      "(GPIO0_STRAP): U1_R14"
+    ],
+    [
+      "Connection Error",
+      "GPIO45_STRAP",
+      "(GPIO45_STRAP): J21_15"
+    ],
+    [
+      "Connection Error",
+      "GPIO45_STRAP",
+      "(GPIO45_STRAP): U1_R15"
+    ],
+    [
+      "Connection Error",
+      "GPIO48_LED",
+      "(GPIO48_LED): J21_16"
+    ],
+    [
+      "Connection Error",
+      "GPIO48_LED",
+      "(GPIO48_LED): U1_R16"
+    ],
+    [
+      "Connection Error",
+      "GPIO20_USB",
+      "(GPIO20_USB): J21_19"
+    ],
+    [
+      "Connection Error",
+      "GPIO20_USB",
+      "(GPIO20_USB): U1_R19"
+    ],
+    [
+      "Connection Error",
+      "EXT_3V3",
+      "(EXT_3V3): J9_6"
+    ],
+    [
+      "Connection Error",
+      "EXT_3V3",
+      "(EXT_3V3): J9_7"
+    ],
+    [
+      "Connection Error",
+      "EXT_3V3",
+      "(EXT_3V3): JP2_1"
+    ]
+  ]
+}

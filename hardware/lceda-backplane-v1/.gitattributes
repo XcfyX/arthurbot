@@ -1,0 +1,12 @@
+project/** -text -whitespace
+output/** -text
+*.json text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+*.txt text eol=lf
+*.pdf -diff
+reports/*.net -text -whitespace
+*.md text eol=lf
+*.java text eol=lf
+*.dsn text eol=lf
+.gitattributes text eol=lf

@@ -1,0 +1,22 @@
+{
+  "date": "2026-10-20",
+  "components": 32,
+  "nets": 55,
+  "connected_pins": 206,
+  "native_erc": [],
+  "cold_reopen_erc": [],
+  "exported_netlist_parity": "PASS",
+  "source": "native LCEDA 4.1.78 schematic -> importChanges -> PCB",
+  "firmware_four_wheel_gpio": "UNCHANGED",
+  "firmware_behavior": "UNCHANGED",
+  "physical_verification": "NOT_RUN",
+  "verified_final_jack_pins": {
+    "1": "BAT_RAW",
+    "2": "GND",
+    "3": "NC"
+  },
+  "revision_note": "Schematic, GPIO, netlist and RN1 unchanged in servo-clearance revision",
+  "schematic_bytes_unchanged": false,
+  "schematic_root_page_unchanged": true,
+  "library_change": "U6 footprint hole centres/body only; pin/net connectivity unchanged"
+}

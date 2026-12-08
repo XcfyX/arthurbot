@@ -1,0 +1,77 @@
+{
+  "date": "2026-10-20",
+  "base": "be976079",
+  "power_nets_on_outer_layers": false,
+  "power_vias": 13,
+  "dc_jack_pin1": "BAT_RAW center positive",
+  "dc_jack_pin3": "NC switched sleeve",
+  "dc_jack_pin2": "GND sleeve",
+  "external_shunt": {
+    "J29.1": "INA IN+ / R002 upstream",
+    "J29.2": "INA IN- / R002 downstream"
+  },
+  "vbat_nodes": [
+    [
+      "J16",
+      "2"
+    ],
+    [
+      "J17",
+      "2"
+    ],
+    [
+      "J29",
+      "2"
+    ],
+    [
+      "J30",
+      "1"
+    ]
+  ],
+  "seven_wire_return": {
+    "5V": [
+      1,
+      2
+    ],
+    "GND": [
+      3,
+      4,
+      5
+    ],
+    "3V3": [
+      6,
+      7
+    ]
+  },
+  "servo_supply": "fixed +5V_EXT; no JP3/J27",
+  "driver_fuses": "external 2A short loops at J16/J17; not separate battery inputs",
+  "main_ground": "four GND pours, direct connection on main current pads",
+  "native_jack_plated_slots_mm": {
+    "1": [
+      1,
+      3.5
+    ],
+    "2": [
+      1,
+      3
+    ],
+    "3": [
+      3,
+      1
+    ]
+  },
+  "physical_module_internal_continuity": "ASSEMBLY_CHECK_REQUIRED",
+  "order_submitted": false,
+  "inner_layer_power": {
+    "LF_OUT1": "Inner1 >=1.5mm, <=1A motor connector",
+    "VM_LEFT": "Inner1 >=3.0mm, 2A fused driver branch"
+  },
+  "via_drill_mm": [
+    0.3,
+    0.8128,
+    1.2192
+  ],
+  "external_3v3_sensor_budget_A": 0.5,
+  "native_connectivity": "PASS",
+  "independent_clearance": "PASS"
+}

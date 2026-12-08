@@ -1,0 +1,43 @@
+{
+  "base": "89bd9e3ac862bd6586a8112ae9b32b912b2d2267",
+  "changed_components": [
+    "J25",
+    "J26"
+  ],
+  "RN1": "unchanged component, footprint and pin nets",
+  "schematic": "byte-identical",
+  "netlist": "unchanged; JSON and native PAD_NET equality",
+  "unchanged_exact_segment_geometries": 348,
+  "old_effective_segments": 360,
+  "new_effective_segments": 358,
+  "changed_route_nets": [
+    "+5V_EXT",
+    "BAT_RAW",
+    "SERVO2_SIG"
+  ],
+  "vias": "unchanged 15",
+  "board_layers": "unchanged 100x100 mm / 4 layers",
+  "dc_body_mm": [
+    0,
+    28.5,
+    14.4,
+    37.5
+  ],
+  "servo_housing_mm": [
+    7.82,
+    2.5,
+    14
+  ],
+  "servo_reserved_plan_mm": [
+    9,
+    3.5
+  ],
+  "dc_to_housing_mm": 3.35,
+  "dc_to_reserved_envelope_mm": 2.85,
+  "J29_to_reserved_envelope_mm": 12.22620137246234,
+  "mating_envelope_status": "PASS",
+  "physical_fit": "NOT_RUN",
+  "reference": "https://www.harwin.com/products/M20-1060300",
+  "current_J29_location": "H1 below, pin1 (5.5,13); no servo displacement in this revision",
+  "geometry_note": "Original servo checks remain valid; only J29 separation updated"
+}

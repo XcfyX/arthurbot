@@ -1,0 +1,954 @@
+[
+  {
+    "ref": "U1",
+    "id": "5ce1efc8023de8f7",
+    "nets": {
+      "L1": "ESP_3V3",
+      "L2": "ESP_3V3",
+      "L3": "ESP_EN",
+      "L4": "RR_ENC_A",
+      "L5": "RR_ENC_B",
+      "L6": "RR_IN1",
+      "L7": "RR_IN2",
+      "L8": "RF_ENC_A",
+      "L9": "RF_ENC_B",
+      "L10": "RF_IN1",
+      "L11": "RF_IN2",
+      "L12": "I2C_SDA",
+      "L13": "GPIO3_STRAP",
+      "L14": "GPIO46_STRAP",
+      "L15": "I2C_SCL",
+      "L16": "LF_IN1",
+      "L17": "LF_IN2",
+      "L18": "UART_TX",
+      "L19": "UART_RX",
+      "L20": "SERVO1_SIG",
+      "L21": "ESP_5V_IN",
+      "L22": "GND",
+      "R1": "GND",
+      "R2": "UART0_TX",
+      "R3": "UART0_RX",
+      "R4": "LR_ENC_A",
+      "R5": "LR_ENC_B",
+      "R6": "LR_IN2",
+      "R7": "LR_IN1",
+      "R8": "LF_ENC_B",
+      "R9": "LF_ENC_A",
+      "R10": "MPU_INT",
+      "R11": "GPIO37_RSVD",
+      "R12": "GPIO36_RSVD",
+      "R13": "GPIO35_RSVD",
+      "R14": "GPIO0_STRAP",
+      "R15": "GPIO45_STRAP",
+      "R16": "GPIO48_LED",
+      "R17": "INA_ALERT_N",
+      "R18": "SERVO2_SIG",
+      "R19": "GPIO20_USB",
+      "R20": "GPIO19_USB",
+      "R21": "GND",
+      "R22": "GND"
+    },
+    "pin_names": {
+      "L1": "3V3",
+      "L2": "3V3",
+      "L3": "EN",
+      "L4": "GPIO4",
+      "L5": "GPIO5",
+      "L6": "GPIO6",
+      "L7": "GPIO7",
+      "L8": "GPIO15",
+      "L9": "GPIO16",
+      "L10": "GPIO17",
+      "L11": "GPIO18",
+      "L12": "GPIO8",
+      "L13": "GPIO3",
+      "L14": "GPIO46",
+      "L15": "GPIO9",
+      "L16": "GPIO10",
+      "L17": "GPIO11",
+      "L18": "GPIO12",
+      "L19": "GPIO13",
+      "L20": "GPIO14",
+      "L21": "5VIN",
+      "L22": "GND",
+      "R1": "GND",
+      "R2": "TX0",
+      "R3": "RX0",
+      "R4": "GPIO1",
+      "R5": "GPIO2",
+      "R6": "GPIO42",
+      "R7": "GPIO41",
+      "R8": "GPIO40",
+      "R9": "GPIO39",
+      "R10": "GPIO38",
+      "R11": "GPIO37",
+      "R12": "GPIO36",
+      "R13": "GPIO35",
+      "R14": "GPIO0",
+      "R15": "GPIO45",
+      "R16": "GPIO48",
+      "R17": "GPIO47",
+      "R18": "GPIO21",
+      "R19": "GPIO20",
+      "R20": "GPIO19",
+      "R21": "GND",
+      "R22": "GND"
+    },
+    "footprint": "ESP32_S3_44PIN_P25.40",
+    "position_mm": [
+      17.78,
+      45.25
+    ],
+    "rotation": 0,
+    "value": "ESP32-S3 DIRECT SOCKET",
+    "dnp": false,
+    "pad_count": 44
+  },
+  {
+    "ref": "U3",
+    "id": "3efc806a7bbc0807",
+    "nets": {
+      "1": "LF_OUT2",
+      "2": "LF_OUT1",
+      "3": "LR_IN1",
+      "4": "LR_IN2",
+      "5": "+3V3",
+      "6": "VM_LEFT",
+      "7": "GND",
+      "8": "GND",
+      "9": "VM_LEFT",
+      "10": "+3V3",
+      "11": "LF_IN2",
+      "12": "LF_IN1",
+      "13": "LR_OUT1",
+      "14": "LR_OUT2"
+    },
+    "pin_names": {
+      "1": "AOUT2",
+      "2": "AOUT1",
+      "3": "BIN1",
+      "4": "BIN2",
+      "5": "VCC",
+      "6": "VM",
+      "7": "GND",
+      "8": "GND",
+      "9": "VM",
+      "10": "VCC",
+      "11": "AIN2",
+      "12": "AIN1",
+      "13": "BOUT1",
+      "14": "BOUT2"
+    },
+    "footprint": "MD_AT8236_2x7_P2.54_R20.20",
+    "position_mm": [
+      52,
+      67
+    ],
+    "rotation": 0,
+    "value": "AT8236 DIRECT / 2A BRANCH",
+    "dnp": false,
+    "pad_count": 14
+  },
+  {
+    "ref": "U4",
+    "id": "e0187ccae85c2509",
+    "nets": {
+      "1": "RF_OUT2",
+      "2": "RF_OUT1",
+      "3": "RR_IN1",
+      "4": "RR_IN2",
+      "5": "+3V3",
+      "6": "VM_RIGHT",
+      "7": "GND",
+      "8": "GND",
+      "9": "VM_RIGHT",
+      "10": "+3V3",
+      "11": "RF_IN2",
+      "12": "RF_IN1",
+      "13": "RR_OUT1",
+      "14": "RR_OUT2"
+    },
+    "pin_names": {
+      "1": "AOUT2",
+      "2": "AOUT1",
+      "3": "BIN1",
+      "4": "BIN2",
+      "5": "VCC",
+      "6": "VM",
+      "7": "GND",
+      "8": "GND",
+      "9": "VM",
+      "10": "VCC",
+      "11": "AIN2",
+      "12": "AIN1",
+      "13": "BOUT1",
+      "14": "BOUT2"
+    },
+    "footprint": "MD_AT8236_2x7_P2.54_R20.20",
+    "position_mm": [
+      76,
+      67
+    ],
+    "rotation": 0,
+    "value": "AT8236 DIRECT / 2A BRANCH",
+    "dnp": false,
+    "pad_count": 14
+  },
+  {
+    "ref": "J20",
+    "id": "6fe4317fe9117392",
+    "nets": {
+      "1": "ESP_3V3",
+      "2": "ESP_3V3",
+      "3": "ESP_EN",
+      "4": "RR_ENC_A",
+      "5": "RR_ENC_B",
+      "6": "RR_IN1",
+      "7": "RR_IN2",
+      "8": "RF_ENC_A",
+      "9": "RF_ENC_B",
+      "10": "RF_IN1",
+      "11": "RF_IN2",
+      "12": "I2C_SDA",
+      "13": "GPIO3_STRAP",
+      "14": "GPIO46_STRAP",
+      "15": "I2C_SCL",
+      "16": "LF_IN1",
+      "17": "LF_IN2",
+      "18": "UART_TX",
+      "19": "UART_RX",
+      "20": "SERVO1_SIG",
+      "21": "ESP_5V_IN",
+      "22": "GND"
+    },
+    "pin_names": {
+      "1": "3V3",
+      "2": "3V3",
+      "3": "EN",
+      "4": "GPIO4",
+      "5": "GPIO5",
+      "6": "GPIO6",
+      "7": "GPIO7",
+      "8": "GPIO15",
+      "9": "GPIO16",
+      "10": "GPIO17",
+      "11": "GPIO18",
+      "12": "GPIO8",
+      "13": "GPIO3",
+      "14": "GPIO46",
+      "15": "GPIO9",
+      "16": "GPIO10",
+      "17": "GPIO11",
+      "18": "GPIO12",
+      "19": "GPIO13",
+      "20": "GPIO14",
+      "21": "5VIN",
+      "22": "GND"
+    },
+    "footprint": "PinHeader_1x22_P2.54mm_Vertical",
+    "position_mm": [
+      12.7,
+      45.25
+    ],
+    "rotation": 270,
+    "value": "ESP L 22 PIN EXT",
+    "dnp": false,
+    "pad_count": 22
+  },
+  {
+    "ref": "J21",
+    "id": "95ca1c11b405ed6a",
+    "nets": {
+      "1": "GND",
+      "2": "UART0_TX",
+      "3": "UART0_RX",
+      "4": "LR_ENC_A",
+      "5": "LR_ENC_B",
+      "6": "LR_IN2",
+      "7": "LR_IN1",
+      "8": "LF_ENC_B",
+      "9": "LF_ENC_A",
+      "10": "MPU_INT",
+      "11": "GPIO37_RSVD",
+      "12": "GPIO36_RSVD",
+      "13": "GPIO35_RSVD",
+      "14": "GPIO0_STRAP",
+      "15": "GPIO45_STRAP",
+      "16": "GPIO48_LED",
+      "17": "INA_ALERT_N",
+      "18": "SERVO2_SIG",
+      "19": "GPIO20_USB",
+      "20": "GPIO19_USB",
+      "21": "GND",
+      "22": "GND"
+    },
+    "pin_names": {
+      "1": "GND",
+      "2": "TX0",
+      "3": "RX0",
+      "4": "GPIO1",
+      "5": "GPIO2",
+      "6": "GPIO42",
+      "7": "GPIO41",
+      "8": "GPIO40",
+      "9": "GPIO39",
+      "10": "GPIO38",
+      "11": "GPIO37",
+      "12": "GPIO36",
+      "13": "GPIO35",
+      "14": "GPIO0",
+      "15": "GPIO45",
+      "16": "GPIO48",
+      "17": "GPIO47",
+      "18": "GPIO21",
+      "19": "GPIO20",
+      "20": "GPIO19",
+      "21": "GND",
+      "22": "GND"
+    },
+    "footprint": "PinHeader_1x22_P2.54mm_Vertical",
+    "position_mm": [
+      48.26,
+      45.25
+    ],
+    "rotation": 270,
+    "value": "ESP R 22 PIN EXT",
+    "dnp": false,
+    "pad_count": 22
+  },
+  {
+    "ref": "J1",
+    "id": "7a2ef0f7b8928bbe",
+    "nets": {
+      "1": "LF_OUT2",
+      "2": "+3V3",
+      "3": "LF_ENC_B",
+      "4": "LF_ENC_A",
+      "5": "GND",
+      "6": "LF_OUT1"
+    },
+    "pin_names": {
+      "1": "RED M2",
+      "2": "BLACK VCC",
+      "3": "YELLOW B",
+      "4": "GREEN A",
+      "5": "BLUE GND",
+      "6": "WHITE M1"
+    },
+    "footprint": "ZH_1x06_REVERSIBLE_P1.50mm",
+    "position_mm": [
+      50,
+      3
+    ],
+    "rotation": 0,
+    "value": "LF ORIGINAL 6P REVERSIBLE",
+    "dnp": false,
+    "pad_count": 6
+  },
+  {
+    "ref": "J18",
+    "id": "8c857085cd487109",
+    "nets": {
+      "1": "RF_OUT2",
+      "2": "+3V3",
+      "3": "RF_ENC_B",
+      "4": "RF_ENC_A",
+      "5": "GND",
+      "6": "RF_OUT1"
+    },
+    "pin_names": {
+      "1": "RED M2",
+      "2": "BLACK VCC",
+      "3": "YELLOW B",
+      "4": "GREEN A",
+      "5": "BLUE GND",
+      "6": "WHITE M1"
+    },
+    "footprint": "ZH_1x06_REVERSIBLE_P1.50mm",
+    "position_mm": [
+      77,
+      3
+    ],
+    "rotation": 0,
+    "value": "RF ORIGINAL 6P REVERSIBLE",
+    "dnp": false,
+    "pad_count": 6
+  },
+  {
+    "ref": "J2",
+    "id": "6fe6c1725ca9d6ed",
+    "nets": {
+      "1": "LR_OUT2",
+      "2": "+3V3",
+      "3": "LR_ENC_B",
+      "4": "LR_ENC_A",
+      "5": "GND",
+      "6": "LR_OUT1"
+    },
+    "pin_names": {
+      "1": "RED M2",
+      "2": "BLACK VCC",
+      "3": "YELLOW B",
+      "4": "GREEN A",
+      "5": "BLUE GND",
+      "6": "WHITE M1"
+    },
+    "footprint": "ZH_1x06_REVERSIBLE_P1.50mm",
+    "position_mm": [
+      53,
+      96
+    ],
+    "rotation": 0,
+    "value": "LR ORIGINAL 6P REVERSIBLE",
+    "dnp": false,
+    "pad_count": 6
+  },
+  {
+    "ref": "J19",
+    "id": "bee946c69adad823",
+    "nets": {
+      "1": "RR_OUT2",
+      "2": "+3V3",
+      "3": "RR_ENC_B",
+      "4": "RR_ENC_A",
+      "5": "GND",
+      "6": "RR_OUT1"
+    },
+    "pin_names": {
+      "1": "RED M2",
+      "2": "BLACK VCC",
+      "3": "YELLOW B",
+      "4": "GREEN A",
+      "5": "BLUE GND",
+      "6": "WHITE M1"
+    },
+    "footprint": "ZH_1x06_REVERSIBLE_P1.50mm",
+    "position_mm": [
+      78,
+      96
+    ],
+    "rotation": 0,
+    "value": "RR ORIGINAL 6P REVERSIBLE",
+    "dnp": false,
+    "pad_count": 6
+  },
+  {
+    "ref": "J16",
+    "id": "eca3f08c856c77a4",
+    "nets": {
+      "1": "VM_LEFT",
+      "2": "VBAT"
+    },
+    "pin_names": {
+      "1": "FUSED_TO_DRIVER",
+      "2": "VBAT_FROM_SHUNT"
+    },
+    "footprint": "JST_VH_B2P-VH_1x02_P3.96mm_Vertical",
+    "position_mm": [
+      5.5,
+      50
+    ],
+    "rotation": 270,
+    "value": "2A INLINE FUSE LOOP J16",
+    "dnp": false,
+    "pad_count": 2
+  },
+  {
+    "ref": "J17",
+    "id": "3c148f3b93c73176",
+    "nets": {
+      "1": "VM_RIGHT",
+      "2": "VBAT"
+    },
+    "pin_names": {
+      "1": "FUSED_TO_DRIVER",
+      "2": "VBAT_FROM_SHUNT"
+    },
+    "footprint": "JST_VH_B2P-VH_1x02_P3.96mm_Vertical",
+    "position_mm": [
+      95,
+      90
+    ],
+    "rotation": 270,
+    "value": "2A INLINE FUSE LOOP J17",
+    "dnp": false,
+    "pad_count": 2
+  },
+  {
+    "ref": "J9",
+    "id": "8cefaeb80ea43fe2",
+    "nets": {
+      "1": "+5V_EXT",
+      "2": "+5V_EXT",
+      "3": "GND",
+      "4": "GND",
+      "5": "GND",
+      "6": "EXT_3V3",
+      "7": "EXT_3V3"
+    },
+    "pin_names": {
+      "1": "5V_A",
+      "2": "5V_B",
+      "3": "GND_A",
+      "4": "GND_B",
+      "5": "GND_C",
+      "6": "3V3_A",
+      "7": "3V3_B"
+    },
+    "footprint": "JST_XH_B7B-XH-A_1x07_P2.50mm_Vertical",
+    "position_mm": [
+      94,
+      38
+    ],
+    "rotation": 180,
+    "value": "DC-DC OUTPUT 7-WIRE LOCKED",
+    "dnp": false,
+    "pad_count": 7
+  },
+  {
+    "ref": "JP1",
+    "id": "51e04c375709cfe3",
+    "nets": {
+      "1": "+5V_EXT",
+      "2": "ESP_5V_IN"
+    },
+    "pin_names": {
+      "1": "EXT 5V",
+      "2": "ESP 5VIN"
+    },
+    "footprint": "PinHeader_1x02_P2.54mm_Vertical",
+    "position_mm": [
+      5,
+      95
+    ],
+    "rotation": 0,
+    "value": "REMOVE BEFORE USB",
+    "dnp": false,
+    "pad_count": 2
+  },
+  {
+    "ref": "JP2",
+    "id": "44571e68803b5a1f",
+    "nets": {
+      "1": "EXT_3V3",
+      "2": "+3V3",
+      "3": "ESP_3V3"
+    },
+    "pin_names": {
+      "1": "EXT3V3",
+      "2": "BUS3V3",
+      "3": "ESP3V3"
+    },
+    "footprint": "PinHeader_1x03_P2.54mm_Vertical",
+    "position_mm": [
+      5,
+      84
+    ],
+    "rotation": 270,
+    "value": "ONE 3V3 SOURCE ONLY",
+    "dnp": false,
+    "pad_count": 3
+  },
+  {
+    "ref": "J22",
+    "id": "8ab16056c7981159",
+    "nets": {
+      "1": "+3V3",
+      "2": "GND",
+      "3": "+5V_EXT"
+    },
+    "pin_names": {
+      "1": "3V3",
+      "2": "GND",
+      "3": "5V EXT"
+    },
+    "footprint": "PinHeader_1x03_P2.54mm_Vertical",
+    "position_mm": [
+      6.5,
+      70
+    ],
+    "rotation": 270,
+    "value": "EXP POWER 3V3 GND 5V",
+    "dnp": false,
+    "pad_count": 3
+  },
+  {
+    "ref": "J23",
+    "id": "f5ae3c2304df1b96",
+    "nets": {
+      "1": "+3V3",
+      "2": "GND",
+      "3": "+5V_EXT"
+    },
+    "pin_names": {
+      "1": "3V3",
+      "2": "GND",
+      "3": "5V EXT"
+    },
+    "footprint": "PinHeader_1x03_P2.54mm_Vertical",
+    "position_mm": [
+      54,
+      89
+    ],
+    "rotation": 0,
+    "value": "EXP POWER 3V3 GND 5V",
+    "dnp": false,
+    "pad_count": 3
+  },
+  {
+    "ref": "J11",
+    "id": "8bd62eff4896a503",
+    "nets": {
+      "1": "+3V3",
+      "2": "GND",
+      "3": "I2C_SDA",
+      "4": "I2C_SCL"
+    },
+    "pin_names": {
+      "1": "3V3",
+      "2": "GND",
+      "3": "SDA",
+      "4": "SCL"
+    },
+    "footprint": "JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical",
+    "position_mm": [
+      79,
+      46
+    ],
+    "rotation": 0,
+    "value": "I2C EXPANSION 3V3",
+    "dnp": false,
+    "pad_count": 4
+  },
+  {
+    "ref": "J15",
+    "id": "d28bb56231f21c55",
+    "nets": {
+      "1": "+3V3",
+      "2": "GND",
+      "3": "UART_TX",
+      "4": "UART_RX"
+    },
+    "pin_names": {
+      "1": "3V3",
+      "2": "GND",
+      "3": "MCU TX",
+      "4": "MCU RX"
+    },
+    "footprint": "JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical",
+    "position_mm": [
+      79,
+      55
+    ],
+    "rotation": 0,
+    "value": "UART 3V3 NO 5V",
+    "dnp": false,
+    "pad_count": 4
+  },
+  {
+    "ref": "J24",
+    "id": "e53859cc8d3615b7",
+    "nets": {
+      "1": "+3V3",
+      "2": "GND",
+      "3": "SERVO1_SIG",
+      "4": "SERVO2_SIG"
+    },
+    "pin_names": {
+      "1": "3V3",
+      "2": "GND",
+      "3": "GPIO14",
+      "4": "GPIO21"
+    },
+    "footprint": "PinHeader_1x04_P2.54mm_Vertical",
+    "position_mm": [
+      64,
+      87
+    ],
+    "rotation": 0,
+    "value": "GPIO14/21 SERVO MON / REUSE WITH SERVOS UNPLUGGED",
+    "dnp": false,
+    "pad_count": 4
+  },
+  {
+    "ref": "U5",
+    "id": "bb98830463b7b4ae",
+    "nets": {
+      "1": "+3V3",
+      "2": "GND",
+      "3": "I2C_SCL",
+      "4": "I2C_SDA",
+      "5": null,
+      "6": null,
+      "7": "GND",
+      "8": "MPU_INT"
+    },
+    "pin_names": {
+      "1": "VCC",
+      "2": "GND",
+      "3": "SCL",
+      "4": "SDA",
+      "5": "XDA",
+      "6": "XCL",
+      "7": "AD0",
+      "8": "INT"
+    },
+    "footprint": "GY521_1x08_Down_P2.54",
+    "position_mm": [
+      57,
+      40
+    ],
+    "rotation": 270,
+    "value": "GY-521 STRAIGHT DOWN / 0x68",
+    "dnp": false,
+    "pad_count": 8
+  },
+  {
+    "ref": "J7",
+    "id": "c33f1c74c81adfbd",
+    "nets": {
+      "1": "+3V3",
+      "2": "GND",
+      "3": "I2C_SDA",
+      "4": "I2C_SCL",
+      "5": "INA_ALERT_N"
+    },
+    "pin_names": {
+      "1": "3V3",
+      "2": "GND",
+      "3": "SDA",
+      "4": "SCL",
+      "5": "ALERT"
+    },
+    "footprint": "INA226_R002_27x20_1x05_P2.54",
+    "position_mm": [
+      37.5,
+      11.08
+    ],
+    "rotation": 270,
+    "value": "INA226 R002 MODULE 27x20 SOCKET",
+    "dnp": false,
+    "pad_count": 5
+  },
+  {
+    "ref": "RN1",
+    "id": "e4e87d6d73d0fe78",
+    "nets": {
+      "1": "GND",
+      "2": "LF_IN1",
+      "3": "LF_IN2",
+      "4": "LR_IN1",
+      "5": "LR_IN2",
+      "6": "RF_IN1",
+      "7": "RF_IN2",
+      "8": "RR_IN1",
+      "9": "RR_IN2"
+    },
+    "pin_names": {
+      "1": "COM GND",
+      "2": "LF IN1",
+      "3": "LF IN2",
+      "4": "LR IN1",
+      "5": "LR IN2",
+      "6": "RF IN1",
+      "7": "RF IN2",
+      "8": "RR IN1",
+      "9": "RR IN2"
+    },
+    "footprint": "R_Array_SIP9_P2.54",
+    "position_mm": [
+      51,
+      62
+    ],
+    "rotation": 0,
+    "value": "8x10k BUSSED / COMMON PIN1 GND",
+    "dnp": false,
+    "pad_count": 9
+  },
+  {
+    "ref": "H1",
+    "id": "5e0fdc419c31a904",
+    "nets": {},
+    "pin_names": {},
+    "footprint": "MountingHole_3.5mm_M3",
+    "position_mm": [
+      7,
+      5
+    ],
+    "rotation": 0,
+    "value": "M3 / 3.5mm",
+    "dnp": false,
+    "pad_count": 1
+  },
+  {
+    "ref": "H2",
+    "id": "10793e6eef40f16e",
+    "nets": {},
+    "pin_names": {},
+    "footprint": "MountingHole_3.5mm_M3",
+    "position_mm": [
+      93,
+      5
+    ],
+    "rotation": 0,
+    "value": "M3 / 3.5mm",
+    "dnp": false,
+    "pad_count": 1
+  },
+  {
+    "ref": "H3",
+    "id": "a682b021715eac34",
+    "nets": {},
+    "pin_names": {},
+    "footprint": "MountingHole_3.5mm_M3",
+    "position_mm": [
+      7,
+      63
+    ],
+    "rotation": 0,
+    "value": "M3 / 3.5mm",
+    "dnp": false,
+    "pad_count": 1
+  },
+  {
+    "ref": "H4",
+    "id": "049273e0b47acd64",
+    "nets": {},
+    "pin_names": {},
+    "footprint": "MountingHole_3.5mm_M3",
+    "position_mm": [
+      93,
+      63
+    ],
+    "rotation": 0,
+    "value": "M3 / 3.5mm",
+    "dnp": false,
+    "pad_count": 1
+  },
+  {
+    "ref": "U6",
+    "id": "1e7c94a8a4684ad1",
+    "nets": {},
+    "pin_names": {},
+    "footprint": "POWER_MODULE_59.5x25.8_M3_53.5x20.5",
+    "position_mm": [
+      43,
+      10.65
+    ],
+    "rotation": 0,
+    "value": "LU XIAO BAN DC-DC / M3 RAISED",
+    "dnp": false,
+    "pad_count": 4
+  },
+  {
+    "ref": "J25",
+    "id": "ce4ad4cd1b1e6bf1",
+    "nets": {
+      "1": "GND",
+      "2": "+5V_EXT",
+      "3": "SERVO1_SIG"
+    },
+    "pin_names": {
+      "1": "GND",
+      "2": "5V",
+      "3": "SIG14"
+    },
+    "footprint": "PinHeader_1x03_P2.54mm_Vertical",
+    "position_mm": [
+      19,
+      28.5
+    ],
+    "rotation": 270,
+    "value": "SERVO1 YAW / GND 5V SIG",
+    "dnp": false,
+    "pad_count": 3
+  },
+  {
+    "ref": "J26",
+    "id": "96340a7b59ad4562",
+    "nets": {
+      "1": "GND",
+      "2": "+5V_EXT",
+      "3": "SERVO2_SIG"
+    },
+    "pin_names": {
+      "1": "GND",
+      "2": "5V",
+      "3": "SIG21"
+    },
+    "footprint": "PinHeader_1x03_P2.54mm_Vertical",
+    "position_mm": [
+      27,
+      28.5
+    ],
+    "rotation": 270,
+    "value": "SERVO2 PITCH / GND 5V SIG",
+    "dnp": false,
+    "pad_count": 3
+  },
+  {
+    "ref": "J28",
+    "id": "7a67cc629f04383f",
+    "nets": {
+      "1": "BAT_RAW",
+      "2": "GND",
+      "3": null
+    },
+    "pin_names": {
+      "1": "CENTER_POS",
+      "2": "SLEEVE_GND",
+      "3": "SWITCH_NC"
+    },
+    "footprint": "PJ002AH_5A_24V_Slotted",
+    "position_mm": [
+      13.7,
+      32
+    ],
+    "rotation": 0,
+    "value": "BATTERY DC IN / CENTER + / 5A MAX",
+    "dnp": false,
+    "pad_count": 3
+  },
+  {
+    "ref": "J29",
+    "id": "917fd0479c968872",
+    "nets": {
+      "1": "BAT_RAW",
+      "2": "VBAT"
+    },
+    "pin_names": {
+      "1": "TO_IN_PLUS",
+      "2": "FROM_IN_MINUS"
+    },
+    "footprint": "JST_VH_B2P-VH_1x02_P3.96mm_Vertical",
+    "position_mm": [
+      5.5,
+      13
+    ],
+    "rotation": 270,
+    "value": "INA226 SHUNT SERIES / TWO POSITIVES",
+    "dnp": false,
+    "pad_count": 2
+  },
+  {
+    "ref": "J30",
+    "id": "dbec197ff9ca4980",
+    "nets": {
+      "1": "VBAT",
+      "2": "GND"
+    },
+    "pin_names": {
+      "1": "VBAT_OUT",
+      "2": "GND"
+    },
+    "footprint": "JST_VH_B2P-VH_1x02_P3.96mm_Vertical",
+    "position_mm": [
+      4.8,
+      41.5
+    ],
+    "rotation": 0,
+    "value": "TO DC-DC INPUT ONLY",
+    "dnp": false,
+    "pad_count": 2
+  }
+]

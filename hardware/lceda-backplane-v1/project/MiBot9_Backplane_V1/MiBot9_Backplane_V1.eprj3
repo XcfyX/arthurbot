@@ -1,0 +1,96 @@
+{
+  "name": "AETHER-01 MiBot9 Backplane V1",
+  "owner_uuid": "6b1222386e5f4b538d73cb69085820ba",
+  "creator_uuid": "6b1222386e5f4b538d73cb69085820ba",
+  "created_at": "2026-10-18 13:18:30",
+  "updated_at": "2026-10-18 13:18:30",
+  "modifier_uuid": "6b1222386e5f4b538d73cb69085820ba",
+  "content": "AETHER-01 native centralized V1; 100x100 4L; pending DC-DC female socket geometry",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "d05bd866b255cff1",
+  "branch_uuid": "",
+  "pcb_count": 1,
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "b82928e4d6ecbd4d": {
+        "uuid": "b82928e4d6ecbd4d",
+        "title": "Board1_1",
+        "zIndex": 2
+      }
+    },
+    "schematics": {
+      "b6c23b20f1c9b2b9": {
+        "uuid": "b6c23b20f1c9b2b9",
+        "name": "Schematic1",
+        "board": "b82928e4d6ecbd4d",
+        "source": "",
+        "version": "1792387847069",
+        "updateTime": 1792387847069
+      }
+    },
+    "sheets": {
+      "d05bd866b255cff1": {
+        "uuid": "d05bd866b255cff1",
+        "title": "P1",
+        "schematic_uuid": "b6c23b20f1c9b2b9",
+        "zIndex": 1,
+        "source": "",
+        "version": "1792387847069",
+        "updateTime": 1792387847069
+      }
+    },
+    "pcbs": {
+      "f6d540a688a2dc4a": {
+        "uuid": "f6d540a688a2dc4a",
+        "title": "PCB1",
+        "board": "b82928e4d6ecbd4d",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1792466772070",
+        "updateTime": 1792466772070
+      }
+    },
+    "panels": {
+      "0d0edc436eae51e7": {
+        "uuid": "0d0edc436eae51e7",
+        "title": "Panel1",
+        "zIndex": null
+      }
+    },
+    "blockSymbols": {},
+    "owner": {
+      "uuid": "6b1222386e5f4b538d73cb69085820ba"
+    },
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "d05bd866b255cff1",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": true,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  }
+}

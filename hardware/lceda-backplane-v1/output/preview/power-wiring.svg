@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660">
+<defs><marker id="red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#bb3434"/></marker><marker id="green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#168263"/></marker></defs>
+<style>text{font-family:'Microsoft YaHei',sans-serif;font-size:17px;fill:#26323a;text-anchor:middle}.title{font-size:26px;font-weight:bold}.small{font-size:15px}.box{fill:#f3f7f9;stroke:#627482;stroke-width:2}.p{fill:none;stroke:#bb3434;stroke-width:4;marker-end:url(#red)}.g{fill:none;stroke:#343c43;stroke-width:4}.lv{fill:none;stroke:#168263;stroke-width:4;marker-end:url(#green)}</style>
+<rect width="1200" height="660" fill="white"/><text class="title" x="600" y="32">AETHER-01 V1 · 最终供电接线</text>
+<rect class="box" x="25" y="75" width="160" height="90" rx="9"/><text x="105" y="107">3S 电池</text><text class="small" x="105" y="139">BMS / 4A 主保险</text>
+<rect class="box" x="235" y="75" width="180" height="90" rx="9"/><text x="325" y="105">J28 主板 DC 输入</text><text class="small" x="325" y="137">中心 + / 外壳 GND</text>
+<rect class="box" x="465" y="75" width="245" height="90" rx="9"/><text x="587" y="102">INA226 模块主电流端子</text><text class="small" x="587" y="128">J29.1 → IN+ → R002 → IN−</text><text class="small" x="587" y="150">IN− → J29.2；五针只接逻辑</text>
+<text class="small" x="587" y="192">不装 INA：J29.1–2 用 4A VH 线束短接；与采样线束互斥</text>
+<rect class="box" x="760" y="75" width="135" height="90" rx="9"/><text x="827" y="111">VBAT 母线</text><text class="small" x="827" y="139">全部负载在此后</text>
+<rect class="box" x="980" y="55" width="195" height="70" rx="9"/><text x="1077" y="83">J16 → 2A 保险环</text><text class="small" x="1077" y="108">AT8236 U3 · LF/LR</text>
+<rect class="box" x="980" y="165" width="195" height="70" rx="9"/><text x="1077" y="193">J17 → 2A 保险环</text><text class="small" x="1077" y="218">AT8236 U4 · RF/RR</text>
+<rect class="box" x="980" y="285" width="195" height="100" rx="9"/><text x="1077" y="312">J30 VBAT / GND</text><text x="1077" y="338">鹿小班原输入端子</text><text class="small" x="1077" y="365">四 M3 铜柱固定 / 原降压</text>
+<path class="p" d="M185 120H235M415 120H465M710 120H760M895 120H935V90H980M935 120V200H980M935 200V335H980"/>
+<text class="small" x="440" y="66">BAT_RAW</text><text class="small" x="940" y="266">主板配电</text>
+<rect class="box" x="715" y="445" width="460" height="95" rx="9"/><text x="945" y="473">J9 七针锁扣 · 七根独立 22AWG 导线</text><text x="945" y="500">1/2 = 5V · 3/4/5 = GND · 6/7 = 3V3</text><text class="small" x="945" y="524">原模块各取独立同网触点，不用单线分叉</text>
+<path class="lv" d="M1077 385V445"/>
+<rect class="box" x="290" y="445" width="345" height="95" rx="9"/><text x="462" y="472">ESP / 两个舵机 / 传感器</text><text class="small" x="462" y="500">舵机固定 5V；保留 JP1 / JP2 隔离</text><text class="small" x="462" y="525">USB 前拔 JP1；3V3 二选一，不并联</text><path class="lv" d="M715 492H635"/>
+<path class="g" d="M105 165V590H1175M325 165V590M462 540V590M945 540V590"/><text x="660" y="616">公共 GND：电池负极 / 主板四层地铜 / 电机驱动 / 电源板 / 逻辑模块</text>
+<text class="small" x="600" y="646">J29 与 J16/J17 两脚均为正极，不能接 GND。禁止从电源板 VIN 排针反向给主板供电。</text></svg>
