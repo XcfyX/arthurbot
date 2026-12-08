@@ -1,0 +1,133 @@
+{
+ "set": "mibot_skill_set_v13",
+ "frozen": "2026-11-29",
+ "based_on": "mibot_skill_set_v12 (19 skills) - 4 retired observation skills + gimbal four + observe_scene",
+ "retired": {
+  "look": "由 observe_scene / gimbal_scan_surroundings 取代",
+  "look_direction": "由 gimbal_look_at 取代",
+  "detect_person": "由 observe_scene 取代（人物事实由感知层给出）",
+  "detect_object": "由 observe_scene 取代"
+ },
+ "skills": {
+  "stop": {
+   "name": "stop",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "立即停止当前运动并保持静止"
+  },
+  "move_forward": {
+   "name": "move_forward",
+   "args": {"distance_cm": "int"},
+   "allowed_ranges": {"distance_cm": [1, 200]},
+   "semantic": "沿当前朝向向前移动 distance_cm 厘米（Runtime 上限 100cm）"
+  },
+  "move_backward": {
+   "name": "move_backward",
+   "args": {"distance_cm": "int"},
+   "allowed_ranges": {"distance_cm": [1, 200]},
+   "semantic": "沿当前朝向向后移动 distance_cm 厘米（Runtime 上限 100cm）"
+  },
+  "rotate": {
+   "name": "rotate",
+   "args": {"angle_deg": "int"},
+   "allowed_ranges": {"angle_deg": [-180, 180]},
+   "semantic": "原地旋转 angle_deg 度；正数=右转，负数=左转"
+  },
+  "go_to": {
+   "name": "go_to",
+   "args": {"location": "str"},
+   "allowed_ranges": {"location": ["客厅", "卧室", "厨房", "充电站", "门口"]},
+   "semantic": "导航前往指定已知位置；location 必须存在于已知位置集合"
+  },
+  "wait": {
+   "name": "wait",
+   "args": {"seconds": "int"},
+   "allowed_ranges": {"seconds": [1, 120]},
+   "semantic": "原地等待 seconds 秒，不执行其它动作（Runtime 上限 60s）"
+  },
+  "report_battery": {
+   "name": "report_battery",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "上报当前电池电量状态"
+  },
+  "explore": {
+   "name": "explore",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "自主探索周围环境：小步移动、转向观察（Skills.kt Skill.Explore）"
+  },
+  "inspect": {
+   "name": "inspect",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "对当前状态做一次检视并汇总快照（Skills.kt Skill.Inspect）"
+  },
+  "speak": {
+   "name": "speak",
+   "args": {"text": "str"},
+   "allowed_ranges": {"text_length": [1, 500]},
+   "semantic": "把 text 作为语音说出（Skills.kt Skill.Speak，ExecutionValidator 限 500 字）"
+  },
+  "back_away": {
+   "name": "back_away",
+   "args": {"distance_cm": "int"},
+   "allowed_ranges": {"distance_cm": [1, 30]},
+   "semantic": "沿当前朝向向后退 distance_cm 厘米脱困（Skills.kt Skill.BackAway 0.01~0.3 m）"
+  },
+  "rotate_to": {
+   "name": "rotate_to",
+   "args": {"heading_deg": "int"},
+   "allowed_ranges": {"heading_deg": [-180, 180]},
+   "semantic": "原地转向绝对朝向 heading_deg 度（CCW 正，匹配 odom headingDeg；Skills.kt Skill.RotateTo ±π）"
+  },
+  "approach": {
+   "name": "approach",
+   "args": {"target_id": "str"},
+   "allowed_ranges": {"target_id_length": [1, 100]},
+   "semantic": "接近 target_id 指定的已感知目标（Skills.kt Skill.Approach）"
+  },
+  "follow": {
+   "name": "follow",
+   "args": {"target_id": "str"},
+   "allowed_ranges": {"target_id_length": [1, 100]},
+   "semantic": "跟随 target_id 指定的目标移动（Skills.kt Skill.Follow）"
+  },
+  "search": {
+   "name": "search",
+   "args": {"target_id": "str"},
+   "allowed_ranges": {"target_id_length": [1, 100]},
+   "semantic": "搜索 target_id 指定的目标（Skills.kt Skill.Search）"
+  },
+  "gimbal_look_at": {
+   "name": "gimbal_look_at",
+   "args": {"yaw_deg": "int"},
+   "allowed_ranges": {"yaw_deg": [-180, 180]},
+   "semantic": "云台转到绝对偏航角 yaw_deg 度；左正右负；本机云台只有偏航轴，俯仰方向的参数不存在（注册表 UNKNOWN_PARAM 拒绝）"
+  },
+  "gimbal_scan_surroundings": {
+   "name": "gimbal_scan_surroundings",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "云台在软限位内左右环视一次（20s 上限，重复请求被去重）"
+  },
+  "gimbal_track_target": {
+   "name": "gimbal_track_target",
+   "args": {"label": "str"},
+   "allowed_ranges": {"label_length": [1, 64]},
+   "semantic": "云台跟随指定视觉目标；需要新鲜视觉帧，未接线时如实报不可用"
+  },
+  "gimbal_recenter": {
+   "name": "gimbal_recenter",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "云台回中（估算 0°）"
+  },
+  "observe_scene": {
+   "name": "observe_scene",
+   "args": {"prompt": "str"},
+   "allowed_ranges": {"prompt_length": [1, 200]},
+   "semantic": "让视觉链路做一次新观测并描述场景；prompt 可选（8s 上限，不要求 armed）"
+  }
+ }
+}

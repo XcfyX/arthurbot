@@ -1,0 +1,4 @@
+# Extra translation units for battery_soc_test (host runner, not the Arduino build).
+# BatterySoc.h declares the stabilizer; the firmware links it from battery_percent.c
+# (MIT voltage curve + stabilizer). Paths are relative to firmware/motor-bench/tests/.
+../motor_bench/battery_percent.c

@@ -1,0 +1,94 @@
+# MiBot canonical v1.3 grammar - gimbal four + observe_scene, the four retired observation skills removed.
+# v1 (`mibot_canonical_v1.gbnf`), v1.1 (v11) and v1.2 (v12) stay frozen and byte-identical; this file is the
+# additive successor defined on branch feat/gbrain-steps234-20261129.
+#
+# Added (identical names and argument sets to core/.../autonomy/ActionToolRegistry.kt, which stays the one
+# schema source the decoder validates against):
+#   gimbal_look_at (yaw_deg -180..180, positive = left/CCW, NO pitch field exists on this gimbal),
+#   gimbal_scan_surroundings (no args), gimbal_track_target (label string),
+#   gimbal_recenter (no args), observe_scene (no args, or one optional prompt string).
+# Removed: look, look_direction, detect_person, detect_object - retired by the "one live path per feature"
+# ruling; the decoder refuses them as unknown skills under v1.3.
+# No production admits a PWM, duty-cycle, port, voltage, pitch or speed field, exactly as in v1/v1.1/v1.2.
+# Mode structure (act/action, act/steps 1..6, reply, clarify, escalate, noop, cancel) is unchanged.
+root ::= act-branch | act-steps-1 | act-steps-2 | act-steps-3 | act-steps-4 | act-steps-5 | act-steps-6 | reply-branch | clarify-branch | escalate-branch | noop-branch | cancel-branch
+
+act-branch ::= "{" ws "\"mode\"" ws ":" ws "\"act\"" ws "," ws "\"action\"" ws ":" ws action-obj ws "}"
+
+act-steps-1 ::= steps-open steps-1 ws "]" ws "}"
+act-steps-2 ::= steps-open steps-2 ws "]" ws "}"
+act-steps-3 ::= steps-open steps-3 ws "]" ws "}"
+act-steps-4 ::= steps-open steps-4 ws "]" ws "}"
+act-steps-5 ::= steps-open steps-5 ws "]" ws "}"
+act-steps-6 ::= steps-open steps-6 ws "]" ws "}"
+steps-open ::= "{" ws "\"mode\"" ws ":" ws "\"act\"" ws "," ws "\"steps\"" ws ":" ws "[" ws
+
+steps-1 ::= step
+steps-2 ::= step ws "," ws step
+steps-3 ::= steps-2 ws "," ws step
+steps-4 ::= steps-3 ws "," ws step
+steps-5 ::= steps-4 ws "," ws step
+steps-6 ::= steps-5 ws "," ws step
+
+step ::= step-stop | step-move-fwd | step-move-bwd | step-rotate | step-go-to | step-wait | step-report-bat | step-explore | step-inspect | step-speak | step-back-away | step-rotate-to | step-approach | step-follow | step-search | step-gimbal-look | step-gimbal-scan | step-gimbal-track | step-gimbal-recenter | step-observe-scene | step-observe-scene-prompt
+
+step-stop ::= "{" ws "\"skill\"" ws ":" ws "\"stop\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+step-move-fwd ::= "{" ws "\"skill\"" ws ":" ws "\"move_forward\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"distance_cm\"" ws ":" ws int-1-200 ws "}" ws "}"
+step-move-bwd ::= "{" ws "\"skill\"" ws ":" ws "\"move_backward\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"distance_cm\"" ws ":" ws int-1-200 ws "}" ws "}"
+step-rotate ::= "{" ws "\"skill\"" ws ":" ws "\"rotate\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"angle_deg\"" ws ":" ws int-neg-180-180 ws "}" ws "}"
+step-go-to ::= "{" ws "\"skill\"" ws ":" ws "\"go_to\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"location\"" ws ":" ws string-lit ws "}" ws "}"
+step-wait ::= "{" ws "\"skill\"" ws ":" ws "\"wait\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"seconds\"" ws ":" ws int-1-120 ws "}" ws "}"
+step-report-bat ::= "{" ws "\"skill\"" ws ":" ws "\"report_battery\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+step-explore ::= "{" ws "\"skill\"" ws ":" ws "\"explore\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+step-inspect ::= "{" ws "\"skill\"" ws ":" ws "\"inspect\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+step-speak ::= "{" ws "\"skill\"" ws ":" ws "\"speak\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"text\"" ws ":" ws string-lit ws "}" ws "}"
+step-back-away ::= "{" ws "\"skill\"" ws ":" ws "\"back_away\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"distance_cm\"" ws ":" ws int-1-30 ws "}" ws "}"
+step-rotate-to ::= "{" ws "\"skill\"" ws ":" ws "\"rotate_to\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"heading_deg\"" ws ":" ws int-neg-180-180 ws "}" ws "}"
+step-approach ::= "{" ws "\"skill\"" ws ":" ws "\"approach\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"target_id\"" ws ":" ws string-lit ws "}" ws "}"
+step-follow ::= "{" ws "\"skill\"" ws ":" ws "\"follow\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"target_id\"" ws ":" ws string-lit ws "}" ws "}"
+step-search ::= "{" ws "\"skill\"" ws ":" ws "\"search\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"target_id\"" ws ":" ws string-lit ws "}" ws "}"
+step-gimbal-look ::= "{" ws "\"skill\"" ws ":" ws "\"gimbal_look_at\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"yaw_deg\"" ws ":" ws int-neg-180-180 ws "}" ws "}"
+step-gimbal-scan ::= "{" ws "\"skill\"" ws ":" ws "\"gimbal_scan_surroundings\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+step-gimbal-track ::= "{" ws "\"skill\"" ws ":" ws "\"gimbal_track_target\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"label\"" ws ":" ws string-lit ws "}" ws "}"
+step-gimbal-recenter ::= "{" ws "\"skill\"" ws ":" ws "\"gimbal_recenter\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+step-observe-scene ::= "{" ws "\"skill\"" ws ":" ws "\"observe_scene\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+step-observe-scene-prompt ::= "{" ws "\"skill\"" ws ":" ws "\"observe_scene\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"prompt\"" ws ":" ws string-lit ws "}" ws "}"
+
+reply-branch ::= "{" ws "\"mode\"" ws ":" ws "\"reply\"" ws "," ws "\"say\"" ws ":" ws string-lit ws "}"
+clarify-branch ::= "{" ws "\"mode\"" ws ":" ws "\"clarify\"" ws "," ws "\"question\"" ws ":" ws string-lit ws "}"
+escalate-branch ::= "{" ws "\"mode\"" ws ":" ws "\"escalate\"" ws "," ws "\"reason\"" ws ":" ws string-lit ws "}"
+noop-branch ::= "{" ws "\"mode\"" ws ":" ws "\"noop\"" ws "}"
+cancel-branch ::= "{" ws "\"mode\"" ws ":" ws "\"cancel\"" ws "," ws "\"reason\"" ws ":" ws string-lit ws "}"
+
+action-obj ::= act-stop | act-move-fwd | act-move-bwd | act-rotate | act-go-to | act-wait | act-report-bat | act-explore | act-inspect | act-speak | act-back-away | act-rotate-to | act-approach | act-follow | act-search | act-gimbal-look | act-gimbal-scan | act-gimbal-track | act-gimbal-recenter | act-observe-scene | act-observe-scene-prompt
+
+act-stop ::= "{" ws "\"skill\"" ws ":" ws "\"stop\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+act-move-fwd ::= "{" ws "\"skill\"" ws ":" ws "\"move_forward\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"distance_cm\"" ws ":" ws int-1-200 ws "}" ws "}"
+act-move-bwd ::= "{" ws "\"skill\"" ws ":" ws "\"move_backward\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"distance_cm\"" ws ":" ws int-1-200 ws "}" ws "}"
+act-rotate ::= "{" ws "\"skill\"" ws ":" ws "\"rotate\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"angle_deg\"" ws ":" ws int-neg-180-180 ws "}" ws "}"
+act-go-to ::= "{" ws "\"skill\"" ws ":" ws "\"go_to\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"location\"" ws ":" ws string-lit ws "}" ws "}"
+act-wait ::= "{" ws "\"skill\"" ws ":" ws "\"wait\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"seconds\"" ws ":" ws int-1-120 ws "}" ws "}"
+act-report-bat ::= "{" ws "\"skill\"" ws ":" ws "\"report_battery\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+act-explore ::= "{" ws "\"skill\"" ws ":" ws "\"explore\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+act-inspect ::= "{" ws "\"skill\"" ws ":" ws "\"inspect\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+act-speak ::= "{" ws "\"skill\"" ws ":" ws "\"speak\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"text\"" ws ":" ws string-lit ws "}" ws "}"
+act-back-away ::= "{" ws "\"skill\"" ws ":" ws "\"back_away\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"distance_cm\"" ws ":" ws int-1-30 ws "}" ws "}"
+act-rotate-to ::= "{" ws "\"skill\"" ws ":" ws "\"rotate_to\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"heading_deg\"" ws ":" ws int-neg-180-180 ws "}" ws "}"
+act-approach ::= "{" ws "\"skill\"" ws ":" ws "\"approach\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"target_id\"" ws ":" ws string-lit ws "}" ws "}"
+act-follow ::= "{" ws "\"skill\"" ws ":" ws "\"follow\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"target_id\"" ws ":" ws string-lit ws "}" ws "}"
+act-search ::= "{" ws "\"skill\"" ws ":" ws "\"search\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"target_id\"" ws ":" ws string-lit ws "}" ws "}"
+act-gimbal-look ::= "{" ws "\"skill\"" ws ":" ws "\"gimbal_look_at\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"yaw_deg\"" ws ":" ws int-neg-180-180 ws "}" ws "}"
+act-gimbal-scan ::= "{" ws "\"skill\"" ws ":" ws "\"gimbal_scan_surroundings\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+act-gimbal-track ::= "{" ws "\"skill\"" ws ":" ws "\"gimbal_track_target\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"label\"" ws ":" ws string-lit ws "}" ws "}"
+act-gimbal-recenter ::= "{" ws "\"skill\"" ws ":" ws "\"gimbal_recenter\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+act-observe-scene ::= "{" ws "\"skill\"" ws ":" ws "\"observe_scene\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+act-observe-scene-prompt ::= "{" ws "\"skill\"" ws ":" ws "\"observe_scene\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"prompt\"" ws ":" ws string-lit ws "}" ws "}"
+
+int-1-200 ::= [1-9] | [1-9] [0-9] | "1" [0-9] [0-9] | "200"
+int-neg-180-180 ::= "-" int-0-180 | int-0-180
+int-0-180 ::= "180" | "1" [0-7] [0-9] | [1-9] [0-9] | [0-9]
+int-1-120 ::= [1-9] | [1-9] [0-9] | "1" [0-1] [0-9] | "120"
+int-1-30 ::= [1-9] | [1-2] [0-9] | "30"
+string-lit ::= "\"" char* "\""
+char ::= [^"\\] | "\\" ["\\/bfnrt]
+ws ::= [ \t\n]*

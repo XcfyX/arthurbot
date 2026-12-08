@@ -1,0 +1,49 @@
+.tools/
+.gradle/
+.kotlin/
+**/build/
+local.properties
+*.apk
+*.log
+captures/
+outputs/
+.idea/
+*.iml
+
+# Windows authentication/runtime cache created during local tooling
+/%SystemDrive%/
+
+# Local standard-library evidence-tool caches
+__pycache__/
+*.pyc
+
+# Local Gradle cache (portable toolchain)
+.gradle-home/
+
+# Model weights & large local native AARs (never committed; pushed to the phone at deploy time)
+*.gguf
+*.onnx
+app/libs/*.aar
+
+# Real-device telemetry and local evidence logs (keep curated docs under docs/)
+*.jsonl
+telemetry/
+/docs/evidence/local/
+
+# Local backups of a working tree (see docs/hardware and repo runbooks)
+mibot_local_backup_*/
+
+# Local scratch (ad-hoc APKs, logs, probes)
+.tmp/
+
+# 体脂秤记录仓库凭据（本机私有，不入库）
+afu-scale.local.properties
+
+# 桥接取证包（pack_debug.py 每轮生成，不入库）
+debug-pack.txt
+
+# 微信 ClawBot 凭据（本机私有，严禁入库）
+.wechat-clawbot-creds.json
+
+# 本地 AI 协作工具缓存目录
+.workbuddy/

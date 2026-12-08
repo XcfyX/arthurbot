@@ -1,0 +1,6 @@
+<network-security-config>
+    <!-- Android cannot express dynamic RFC1918 ranges in domain-config. ESP HTTP is
+         confined by EspLocalEndpoint and redirects are disabled; Brain remains loopback. -->
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">127.0.0.1</domain><domain includeSubdomains="false">localhost</domain></domain-config>
+</network-security-config>

@@ -1,0 +1,7 @@
+build/
+.tools/
+
+build*/
+motor_bench/WifiSecrets.h
+motor_bench/CommSecrets.h
+motor_bench/BuildInfo.h

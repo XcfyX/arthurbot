@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<title>MiBot 远程配置</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#ffffff; --text:#191d24; --muted:#6b7280;
+  --border:#e2e5ea; --input:#ffffff; --chip:#eef1f6; --chip-border:#e2e5ea;
+  --accent:#2f6bff; --accent-2:#1e4fd6; --ok:#0a8f4d; --err:#c22d2d; --warn:#b26a00;
+  --dirty-bg:rgba(47,107,255,.07);
+  --shadow:0 1px 3px rgba(16,24,40,.08),0 1px 2px rgba(16,24,40,.04);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --card:#171a20; --text:#e7e9ee; --muted:#98a0ab;
+    --border:#2a2f37; --input:#10131a; --chip:#20252d; --chip-border:#2a2f37;
+    --dirty-bg:rgba(71,122,255,.14); --shadow:none;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-text-size-adjust:100%; text-size-adjust:100%;
+  padding-bottom:env(safe-area-inset-bottom,0);
+}
+.wrap{max-width:760px;margin:0 auto}
+header.bar{
+  position:sticky; top:0; z-index:20;
+  background:var(--card); border-bottom:1px solid var(--border);
+  box-shadow:var(--shadow);
+}
+.bar-inner{padding:12px 16px 14px}
+.bar-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.title{font-size:17px;font-weight:600;letter-spacing:.2px}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.status[data-s="ok"] .dot{background:var(--ok)}
+.status[data-s="error"] .dot{background:var(--err)}
+.status[data-s="token"] .dot{background:var(--err)}
+.status[data-s="loading"] .dot{background:var(--warn);animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.bar-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.dev{font-size:13px;color:var(--muted);min-width:0}
+.dev b{color:var(--text);font-weight:600;font-family:var(--mono);word-break:break-all}
+.chip{
+  font-size:12px;line-height:1;padding:5px 9px;border-radius:999px;
+  background:var(--chip);border:1px solid var(--chip-border);color:var(--muted);white-space:nowrap;
+}
+.chip.tail{color:#0a7d6b;background:#e8f7f3;border-color:#a9ded4}
+.chip.lan{color:#2456b3;background:#eaf0ff;border-color:#c7d6ff}
+@media (prefers-color-scheme: dark){
+  .chip.tail{color:#7ee0c6;background:#0f2a24;border-color:#1c4d41}
+  .chip.lan{color:#a9bfff;background:#141c33;border-color:#2b3a63}
+}
+.meta-btns{display:flex;gap:8px;margin-left:auto}
+.mini{
+  min-height:34px;padding:6px 12px;border-radius:9px;cursor:pointer;
+  border:1px solid var(--border);background:var(--card);color:var(--text);
+  font-size:13px;line-height:1;white-space:nowrap;
+}
+.mini:active{transform:translateY(1px)}
+.bar-save{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.primary{
+  min-height:44px;padding:9px 18px;border-radius:10px;cursor:pointer;
+  border:1px solid var(--accent-2);background:var(--accent);color:#fff;
+  font-size:15px;font-weight:600;
+}
+.primary:disabled{opacity:.5;cursor:default}
+#dirtyInfo{font-size:13px;color:var(--muted)}
+main{padding:12px 16px 28px}
+#banner{
+  display:none;margin:0 0 12px;padding:10px 12px;border-radius:10px;
+  font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word;
+  border:1px solid transparent;
+}
+#banner.show{display:block}
+#banner.ok{background:#e7f6ee;border-color:#b7e2c9;color:#0a5c33}
+#banner.err{background:#fdeaea;border-color:#f3c2c2;color:#8f1f1f}
+#banner.info{background:#eef2ff;border-color:#cbd5ff;color:#243a8a}
+@media (prefers-color-scheme: dark){
+  #banner.ok{background:#10291d;border-color:#1d5c3c;color:#7ee0ad}
+  #banner.err{background:#2a1414;border-color:#5c2020;color:#ff9c9c}
+  #banner.info{background:#151a2e;border-color:#2c3a6b;color:#a9b8ff}
+}
+.group{
+  background:var(--card);border:1px solid var(--border);border-radius:14px;
+  margin:0 0 12px;overflow:hidden;box-shadow:var(--shadow);
+}
+.group-head{
+  display:flex;align-items:center;gap:8px;width:100%;min-height:50px;
+  padding:12px 16px;border:0;background:none;color:inherit;text-align:left;
+  font-size:16px;font-weight:600;cursor:pointer;
+}
+.group-head:active{background:var(--chip)}
+.group-title{flex:1 1 auto;word-break:break-word}
+.cnt{font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap}
+.chev{flex:0 0 auto;color:var(--muted);font-size:12px;transition:transform .18s ease}
+.group.collapsed .chev{transform:rotate(-90deg)}
+.group-body{padding:0 16px 8px}
+.group.collapsed .group-body{display:none}
+.field{padding:12px 0;border-top:1px solid var(--border)}
+.group-body .field:first-child{border-top:0}
+.field.dirty{
+  background:var(--dirty-bg);border-radius:10px;
+  margin:0 -10px;padding:12px 10px;
+  box-shadow:inset 3px 0 0 var(--accent);
+}
+.field-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-bottom:7px}
+.field-label{font-size:15px;font-weight:500;word-break:break-word}
+.tag{
+  font-size:11px;line-height:1;padding:4px 7px;border-radius:6px;
+  background:var(--chip);color:var(--muted);white-space:nowrap;
+}
+.tag.dirty-tag{background:#e3ebff;color:#1e4fd6}
+@media (prefers-color-scheme: dark){ .tag.dirty-tag{background:#1c2a52;color:#a9bfff} }
+input[type=text],input[type=password],input[type=number],select{
+  width:100%;min-height:44px;padding:9px 12px;font-size:15px;
+  color:var(--text);background:var(--input);border:1px solid var(--border);
+  border-radius:10px;font-family:inherit;
+}
+input:focus,select:focus{
+  outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(47,107,255,.16);
+}
+input::placeholder{color:var(--muted);opacity:.85}
+.select-wrap{position:relative}
+.select-wrap::after{
+  content:"\25BE";position:absolute;right:12px;top:50%;transform:translateY(-50%);
+  color:var(--muted);font-size:12px;pointer-events:none;
+}
+.select-wrap select{appearance:none;-webkit-appearance:none;padding-right:32px}
+.readonly-value{
+  padding:9px 12px;border-radius:10px;background:var(--chip);
+  border:1px dashed var(--border);font-size:14px;font-family:var(--mono);
+  color:var(--text);word-break:break-all;
+}
+.switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.track{
+  position:relative;width:48px;height:28px;border-radius:999px;
+  background:var(--border);transition:background .18s ease;flex:0 0 auto;
+}
+.knob{
+  position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .18s ease;
+}
+.switch input:checked + .track{background:var(--accent)}
+.switch input:checked + .track .knob{transform:translateX(20px)}
+.switch input:focus-visible + .track{box-shadow:0 0 0 3px rgba(47,107,255,.2)}
+.switch-text{font-size:14px;color:var(--muted)}
+.help{margin-top:6px;font-size:12.5px;line-height:1.45;color:var(--muted);word-break:break-word}
+.secret-state{margin-top:6px;font-size:12.5px;line-height:1.45;color:var(--muted);word-break:break-word}
+.secret-state.warn{color:var(--warn);font-weight:500}
+.actions .group-body{padding-bottom:12px}
+.action-row{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0 0}
+.btn{
+  flex:1 1 170px;min-height:44px;padding:9px 14px;border-radius:10px;cursor:pointer;
+  border:1px solid var(--border);background:var(--card);color:var(--text);font-size:15px;
+}
+.btn:disabled{opacity:.5;cursor:default}
+.result{
+  margin-top:6px;font-size:13px;line-height:1.45;color:var(--muted);
+  white-space:pre-line;word-break:break-word;min-height:1px;
+}
+.result.ok{color:var(--ok)}
+.result.err{color:var(--err)}
+.hidden{display:none !important}
+.security{
+  margin-top:16px;padding:12px 14px;border-radius:12px;
+  background:var(--chip);border:1px solid var(--border);
+  font-size:13px;line-height:1.55;color:var(--muted);
+}
+.noscript{margin:16px;padding:12px;border-radius:10px;background:#fdeaea;color:#8f1f1f;font-size:14px}
+@media (min-width:720px){
+  .bar-inner{padding:14px 20px 16px}
+  main{padding:16px 20px 36px}
+  .bar-save{margin-top:12px}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap bar-inner">
+    <div class="bar-top">
+      <div class="title">MiBot 远程配置</div>
+      <div class="status" id="status" data-s="loading" aria-live="polite">
+        <span class="dot"></span><span id="statusText">连接中…</span>
+      </div>
+    </div>
+    <div class="bar-meta">
+      <span class="dev">地址 <b id="devHost">—</b></span>
+      <span class="chip" id="netChip">网络</span>
+      <div class="meta-btns">
+        <button type="button" class="mini" id="copyBtn">复制链接</button>
+        <button type="button" class="mini" id="reloadBtn">刷新</button>
+      </div>
+    </div>
+    <div class="bar-save">
+      <button type="button" class="primary" id="saveBtn" disabled>保存并生效</button>
+      <span id="dirtyInfo">无未保存修改</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="banner" role="status" aria-live="polite"></div>
+  <div id="groups"></div>
+
+  <section class="group actions">
+    <div class="group-head" style="cursor:default">设备操作</div>
+    <div class="group-body">
+      <div class="action-row">
+        <button type="button" class="btn action-btn" id="cloudBtn">测试云端连通性</button>
+      </div>
+      <div class="result" id="cloudResult"></div>
+      <div id="fallbackGimbal">
+        <div class="action-row">
+          <button type="button" class="btn action-btn" id="recenterBtn">云台回中</button>
+          <button type="button" class="btn action-btn" id="zeroBtn">云台归零</button>
+        </div>
+        <div class="result" id="gimbalResult"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="security">
+    安全提示：本页链接带有访问令牌，能打开本页的人即可修改设备配置。请勿把链接发给不信任的人；使用完毕后可在小屏刷新令牌，使旧链接失效。
+  </div>
+  <noscript><div class="noscript">需要启用 JavaScript 才能使用远程配置。</div></noscript>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var docEl = document;
+
+  function $(sel) { return docEl.querySelector(sel); }
+  function E(tag, cls, text) {
+    var n = docEl.createElement(tag);
+    if (cls) { n.className = cls; }
+    if (text !== undefined && text !== null) { n.textContent = String(text); }
+    return n;
+  }
+
+  // ---- 会话：URL 片段只带一次性 bootstrap 码；交换为 HttpOnly Cookie，令牌不进 URL ----
+  var bootstrap = "";
+  try {
+    var hash = window.location.hash || "";
+    if (hash.indexOf("#session=") === 0) {
+      bootstrap = decodeURIComponent(hash.slice("#session=".length));
+    }
+  } catch (e1) {}
+
+  var state = {
+    dead: false,
+    busy: false,
+    sessionReady: false,
+    hasAction: false,
+    groups: [],
+    collapsed: {},
+    originals: new Map(),
+    pending: new Map(),
+    fieldWraps: new Map(),
+    labels: new Map(),
+    secretKeys: new Set(),
+    fields: new Map()
+  };
+
+  var sessionReady = (function () {
+    if (!bootstrap) { state.sessionReady = true; return Promise.resolve(true); }
+    try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch (e2) {}
+    return fetch("/api/session", {
+      method: "POST",
+      headers: { "X-Bootstrap": bootstrap },
+      cache: "no-store",
+      credentials: "same-origin",
+      redirect: "error"
+    }).then(function (res) {
+      state.sessionReady = res.status === 204;
+      return state.sessionReady;
+    }).catch(function () {
+      state.sessionReady = false;
+      return false;
+    });
+  })();
+
+  var bannerTimer = null;
+  var bannerEl = null;
+
+  function showBanner(kind, text) {
+    if (!bannerEl) { bannerEl = $("#banner"); }
+    bannerEl.className = "banner show " + kind;
+    bannerEl.textContent = String(text == null ? "" : text);
+    if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; }
+    // 结果条保持到下一次操作，便于核对成功/失败原文（不自动消失）。
+  }
+
+  function setStatus(kind, text) {
+    var s = $("#status");
+    s.setAttribute("data-s", kind);
+    $("#statusText").textContent = text;
+  }
+
+  function valueText(v) {
+    if (v === null || v === undefined) { return ""; }
+    if (typeof v === "boolean") { return v ? "true" : "false"; }
+    return String(v);
+  }
+
+  function maskedText(f) {
+    if (f.maskedValue !== null && f.maskedValue !== undefined && String(f.maskedValue) !== "") {
+      return String(f.maskedValue);
+    }
+    return f.hasValue ? "已设置（已隐藏）" : "未设置";
+  }
+
+  function secretStateText(f, dirty) {
+    if (dirty) { return "⚠ 将覆盖现有密钥（保存后生效）"; }
+    var cur = f.hasValue ? ("当前：" + maskedText(f)) : "当前：未设置";
+    return "留空表示不修改 · " + cur;
+  }
+
+  function optionList(options) {
+    var out = [];
+    if (Array.isArray(options)) {
+      options.forEach(function (o) {
+        if (o && typeof o === "object" && !Array.isArray(o)) {
+          var val = (o.value !== undefined) ? o.value : (o.key !== undefined ? o.key : "");
+          var lab = (o.label !== undefined) ? o.label : ((o.value !== undefined) ? o.value : (o.key || ""));
+          out.push({ value: String(val), label: String(lab) });
+        } else {
+          out.push({ value: String(o), label: String(o) });
+        }
+      });
+      return out;
+    }
+    if (options && typeof options === "object") {
+      Object.keys(options).forEach(function (k) {
+        out.push({ value: String(k), label: String(options[k]) });
+      });
+    }
+    return out;
+  }
+
+  function sameValue(a, b, type) {
+    if (type === "toggle") { return Boolean(a) === Boolean(b); }
+    return valueText(a) === valueText(b);
+  }
+
+  function convertValue(v, type) {
+    if (type === "toggle") { return Boolean(v); }
+    if (type === "number") {
+      if (v === "" || v === null || v === undefined) { return ""; }
+      var n = Number(v);
+      return isFinite(n) ? n : String(v);
+    }
+    return String(v === null || v === undefined ? "" : v);
+  }
+
+  function addDirtyTag(wrap) {
+    if (wrap.querySelector(".dirty-tag")) { return; }
+    var head = wrap.querySelector(".field-head");
+    if (head) { head.appendChild(E("span", "tag dirty-tag", "待保存")); }
+  }
+  function removeDirtyTag(wrap) {
+    var t = wrap.querySelector(".dirty-tag");
+    if (t && t.parentNode) { t.parentNode.removeChild(t); }
+  }
+
+  function updateSaveBar() {
+    var btn = $("#saveBtn");
+    var info = $("#dirtyInfo");
+    var n = state.pending.size;
+    if (state.dead) {
+      btn.disabled = true;
+      btn.textContent = "保存并生效";
+      info.textContent = "令牌失效，操作已锁定";
+      return;
+    }
+    if (state.busy) {
+      btn.disabled = true;
+      btn.textContent = "保存中…";
+      info.textContent = "正在保存 " + n + " 项…";
+      return;
+    }
+    if (n > 0) {
+      btn.disabled = false;
+      btn.textContent = "保存并生效 (" + n + ")";
+      info.textContent = "有 " + n + " 项未保存";
+    } else {
+      btn.disabled = true;
+      btn.textContent = "保存并生效";
+      info.textContent = "无未保存修改";
+    }
+  }
+
+  function handleEdit(f, control, wrap) {
+    if (state.dead) { return; }
+    var key = String(f.key);
+    var type = String(f.type || "text");
+    var isSecret = f.secret === true;
+    var cur = (type === "toggle") ? control.checked : control.value;
+    var dirty;
+    if (isSecret) {
+      dirty = String(cur).length > 0;
+    } else {
+      dirty = !sameValue(cur, state.originals.get(key), type);
+    }
+    if (dirty) {
+      state.pending.set(key, { key: key, value: cur, type: type, secret: isSecret, label: f.label || key });
+    } else {
+      state.pending.delete(key);
+    }
+    wrap.classList.toggle("dirty", dirty);
+    if (dirty) { addDirtyTag(wrap); } else { removeDirtyTag(wrap); }
+    if (isSecret) {
+      var hint = wrap.querySelector(".secret-state");
+      if (hint) {
+        hint.textContent = secretStateText(f, dirty);
+        hint.classList.toggle("warn", dirty);
+      }
+    }
+    updateSaveBar();
+  }
+
+  function buildField(f, uid) {
+    var key = String(f.key);
+    var type = String(f.type || "text");
+    var isSecret = f.secret === true;
+    var labelText = (f.label === null || f.label === undefined) ? key : String(f.label);
+
+    state.labels.set(key, labelText);
+    state.fields.set(key, f);
+    if (isSecret) { state.secretKeys.add(key); }
+
+    var wrap = E("div", "field");
+    wrap.setAttribute("data-key", key);
+    state.fieldWraps.set(key, wrap);
+
+    var head = E("div", "field-head");
+    var cid = "f-" + uid + "-" + key.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40);
+    var label = E("label", "field-label", labelText);
+    label.setAttribute("for", cid);
+    head.appendChild(label);
+    wrap.appendChild(head);
+
+    if (type === "action") {
+      state.hasAction = true;
+      var actionRow = E("div", "action-row");
+      var actionOut = E("div", "result");
+      actionList(f).forEach(function (a) {
+        var abtn = E("button", "btn action-btn", a.label);
+        abtn.type = "button";
+        abtn.setAttribute("data-action", a.key);
+        abtn.addEventListener("click", function () { runAction(a, abtn, actionOut); });
+        actionRow.appendChild(abtn);
+      });
+      wrap.appendChild(actionRow);
+      wrap.appendChild(actionOut);
+      if (f.help !== undefined && f.help !== null) {
+        wrap.appendChild(E("div", "help", f.help));
+      }
+      return wrap;
+    }
+
+    if (type === "readonly") {
+      var ro = E("div", "readonly-value", isSecret ? maskedText(f) : valueText(f.value));
+      wrap.appendChild(ro);
+      if (f.help !== undefined && f.help !== null) {
+        wrap.appendChild(E("div", "help", f.help));
+      }
+      state.originals.set(key, valueText(f.value));
+      return wrap;
+    }
+
+    if (type === "toggle") {
+      var origBool = Boolean(f.value);
+      state.originals.set(key, origBool);
+      var sw = E("label", "switch");
+      var input = E("input");
+      input.type = "checkbox";
+      input.id = cid;
+      input.checked = origBool;
+      var track = E("span", "track");
+      track.appendChild(E("span", "knob"));
+      var stext = E("span", "switch-text", origBool ? "已开启" : "已关闭");
+      sw.appendChild(input);
+      sw.appendChild(track);
+      sw.appendChild(stext);
+      wrap.appendChild(sw);
+      input.addEventListener("change", function () {
+        stext.textContent = input.checked ? "已开启" : "已关闭";
+        handleEdit(f, input, wrap);
+      });
+      if (f.help !== undefined && f.help !== null) {
+        wrap.appendChild(E("div", "help", f.help));
+      }
+      return wrap;
+    }
+
+    var control;
+    if (type === "select") {
+      var sel = E("select");
+      sel.id = cid;
+      var opts = optionList(f.options);
+      var cur = valueText(f.value);
+      var hasCur = false;
+      opts.forEach(function (o) {
+        var op = E("option", null, o.label);
+        op.value = o.value;
+        if (o.value === cur) { hasCur = true; }
+        sel.appendChild(op);
+      });
+      if (cur !== "" && !hasCur) {
+        var opCur = E("option", null, cur + "（当前值）");
+        opCur.value = cur;
+        sel.insertBefore(opCur, sel.firstChild);
+      }
+      if (cur !== "") { sel.value = cur; }
+      control = sel;
+      var selWrap = E("div", "select-wrap");
+      selWrap.appendChild(sel);
+      wrap.appendChild(selWrap);
+      state.originals.set(key, cur);
+      sel.addEventListener("input", function () { handleEdit(f, sel, wrap); });
+      sel.addEventListener("change", function () { handleEdit(f, sel, wrap); });
+    } else {
+      var inp = E("input");
+      inp.id = cid;
+      if (type === "number") {
+        inp.type = "number";
+        inp.step = "any";
+        inp.setAttribute("inputmode", "decimal");
+      } else if (type === "password" || isSecret) {
+        inp.type = "password";
+      } else {
+        inp.type = "text";
+      }
+      if (isSecret) {
+        inp.value = "";
+        inp.autocomplete = "off";
+        inp.placeholder = (f.placeholder !== undefined && f.placeholder !== null) ? String(f.placeholder) : "留空则不修改";
+        state.originals.set(key, "");
+      } else {
+        inp.value = valueText(f.value);
+        if (f.placeholder !== undefined && f.placeholder !== null) {
+          inp.placeholder = String(f.placeholder);
+        }
+        state.originals.set(key, valueText(f.value));
+      }
+      control = inp;
+      wrap.appendChild(inp);
+      inp.addEventListener("input", function () { handleEdit(f, inp, wrap); });
+      inp.addEventListener("change", function () { handleEdit(f, inp, wrap); });
+    }
+
+    if (isSecret) {
+      var hint = E("div", "secret-state", secretStateText(f, false));
+      wrap.appendChild(hint);
+    }
+    if (f.help !== undefined && f.help !== null) {
+      wrap.appendChild(E("div", "help", f.help));
+    }
+    return wrap;
+  }
+
+  function renderAll() {
+    var gWrap = $("#groups");
+    gWrap.textContent = "";
+    state.hasAction = false;
+    state.originals = new Map();
+    state.pending = new Map();
+    state.fieldWraps = new Map();
+    state.labels = new Map();
+    state.secretKeys = new Set();
+    state.fields = new Map();
+
+    var groups = Array.isArray(state.groups) ? state.groups : [];
+    groups.forEach(function (g, gi) {
+      var fields = (g && Array.isArray(g.fields)) ? g.fields : [];
+      var gid = String((g && g.id !== undefined) ? g.id : ("g" + gi));
+      var section = E("section", "group");
+      section.setAttribute("data-gid", gid);
+      var isCollapsed = state.collapsed[gid] === true;
+      if (isCollapsed) { section.classList.add("collapsed"); }
+
+      var head = E("button", "group-head");
+      head.type = "button";
+      head.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
+      var title = E("span", "group-title", (g && (g.title || g.name)) || "未命名分组");
+      var cnt = E("span", "cnt", fields.length + " 项");
+      var chev = E("span", "chev", "▾");
+      head.appendChild(title);
+      head.appendChild(cnt);
+      head.appendChild(chev);
+      head.addEventListener("click", function () {
+        var nowCollapsed = section.classList.toggle("collapsed");
+        if (nowCollapsed) { state.collapsed[gid] = true; } else { delete state.collapsed[gid]; }
+        head.setAttribute("aria-expanded", nowCollapsed ? "false" : "true");
+      });
+
+      var body = E("div", "group-body");
+      fields.forEach(function (f, fi) {
+        if (!f || typeof f !== "object" || f.key === undefined || f.key === null) { return; }
+        var fw = buildField(f, gi + "-" + fi);
+        if (fw) { body.appendChild(fw); }
+      });
+
+      section.appendChild(head);
+      section.appendChild(body);
+      gWrap.appendChild(section);
+    });
+
+    if (groups.length === 0) {
+      var empty = E("section", "group");
+      var eb = E("div", "group-body");
+      eb.appendChild(E("div", "help", "后端未返回任何配置分组。"));
+      empty.appendChild(eb);
+      gWrap.appendChild(empty);
+    }
+
+    updateSaveBar();
+    updateNetwork();
+
+    var fb = $("#fallbackGimbal");
+    if (fb) { fb.classList.toggle("hidden", !!state.hasAction); }
+  }
+
+  function isTailscaleHost(host) {
+    if (!host) { return false; }
+    if (/tailscale/i.test(host) || /\.ts\.net\.?$/i.test(host)) { return true; }
+    var m = /^100\.(\d+)\./.exec(host);
+    if (m) {
+      var oct = Number(m[1]);
+      return oct >= 64 && oct <= 127;
+    }
+    return false;
+  }
+
+  function isPrivateLan(host) {
+    if (!host) { return false; }
+    if (host === "localhost" || host === "127.0.0.1") { return true; }
+    if (/^10\./.test(host)) { return true; }
+    if (/^192\.168\./.test(host)) { return true; }
+    var m = /^172\.(\d+)\./.exec(host);
+    if (m) { var o = Number(m[1]); return o >= 16 && o <= 31; }
+    if (/\.local\.?$/i.test(host) || /^mibot/i.test(host)) { return true; } // mDNS 局域网名
+    return false;
+  }
+
+  function updateNetwork() {
+    var src = "";
+    var groups = Array.isArray(state.groups) ? state.groups : [];
+    groups.forEach(function (g) {
+      var fields = (g && Array.isArray(g.fields)) ? g.fields : [];
+      var base = String((g && g.id) || "") + " " + String((g && (g.title || g.name)) || "");
+      fields.forEach(function (f) {
+        if (!f) { return; }
+        var hay = (base + " " + String(f.key === undefined ? "" : f.key) + " " + String(f.label === undefined ? "" : f.label)).toLowerCase();
+        if (/network|net[_\-\.]?type|nettype|网络/.test(hay)) {
+          var v = valueText(f.value);
+          if (v && /tailscale|100\.|局域网|lan|wifi|wi-fi|local/i.test(v)) { src = v; }
+        }
+      });
+    });
+
+    var kind = "unknown";
+    if (src) {
+      if (/tailscale/i.test(src) || /^\s*100\.\d/.test(src)) { kind = "tailscale"; }
+      else if (/局域网|lan|wifi|wi-fi|local/i.test(src)) { kind = "lan"; }
+    }
+    if (kind === "unknown") {
+      var host = window.location.hostname;
+      if (isTailscaleHost(host)) { kind = "tailscale"; }
+      else if (isPrivateLan(host) || host) { kind = "lan"; }
+    }
+
+    var chip = $("#netChip");
+    if (kind === "tailscale") {
+      chip.className = "chip tail";
+      chip.textContent = "[Tailscale]";
+      chip.setAttribute("title", "经 Tailscale 虚拟网络连接");
+    } else if (kind === "lan") {
+      chip.className = "chip lan";
+      chip.textContent = "[局域网]";
+      chip.setAttribute("title", "同一局域网内直连");
+    } else {
+      chip.className = "chip";
+      chip.textContent = "[未知网络]";
+      chip.setAttribute("title", "未能判断网络类型");
+    }
+  }
+
+  // ---- 请求封装：同源 HttpOnly 会话 Cookie；令牌不进 URL，401 统一锁定 ----
+  function handle401() {
+    if (state.dead) { return; }
+    state.dead = true;
+    setStatus("token", "令牌失效");
+    showBanner("err", "令牌失效，请在小屏上刷新 Token 后重新扫码");
+    disableAll();
+    updateSaveBar();
+  }
+
+  function disableAll() {
+    var save = $("#saveBtn");
+    if (save) { save.disabled = true; }
+    var nodes = docEl.querySelectorAll("main input, main select, main button");
+    for (var i = 0; i < nodes.length; i++) { nodes[i].disabled = true; }
+  }
+
+  function api(path, opts) {
+    opts = opts || {};
+    if (state.dead) {
+      var err = new Error("令牌已失效");
+      err.dead = true;
+      return Promise.reject(err);
+    }
+    var url = path;
+    var headers = {};
+    var method = opts.method || "GET";
+    var body;
+    if (method !== "GET") {
+      headers["Content-Type"] = "application/json; charset=utf-8";
+      body = (opts.body === undefined || opts.body === null) ? "{}" : JSON.stringify(opts.body);
+    }
+    return fetch(url, {
+      method: method,
+      headers: headers,
+      body: body,
+      cache: "no-store",
+      credentials: "same-origin",
+      redirect: "error"
+    }).then(function (res) {
+      if (res.status === 401) {
+        handle401();
+        return { kind: "http401", ok: false, status: 401 };
+      }
+      return res.text().then(function (text) {
+        var data = null;
+        if (text) {
+          try { data = JSON.parse(text); } catch (e) { data = null; }
+        }
+        return { kind: "http", ok: res.ok, status: res.status, text: text, data: data };
+      });
+    });
+  }
+
+  function short(text, max) {
+    max = max || 300;
+    var t = String(text == null ? "" : text).replace(/\s+/g, " ").trim();
+    return t.length > max ? (t.slice(0, max) + "…") : t;
+  }
+
+  // ---- 读取配置 ----
+  function loadConfig(opts) {
+    opts = opts || {};
+    if (state.dead) { return Promise.resolve(); }
+    if (!state.sessionReady) {
+      setStatus("token", "缺少会话");
+      showBanner("err", "未建立配置会话：请用 MiBot 小屏刷新 Token 后重新扫码。");
+      disableAll();
+      updateSaveBar();
+      return Promise.resolve();
+    }
+    if (!opts.quietStatus) { setStatus("loading", "连接中…"); }
+
+    return api("/api/config", { method: "GET" }).then(function (r) {
+      if (r.kind === "http401") { return; }
+      if (!r.ok) {
+        setStatus("error", "连接失败");
+        var detail = (r.data && r.data.message) ? short(r.data.message) : short(r.text);
+        showBanner("err", (opts.softError ? "保存已提交，但刷新配置失败：" : "读取配置失败：") +
+          "HTTP " + r.status + (detail ? " · " + detail : ""));
+        return;
+      }
+      var d = r.data || {};
+      if (!Array.isArray(d.groups)) {
+        setStatus("error", "数据异常");
+        showBanner("err", "后端返回格式异常：缺少 groups 数组。原始响应：" + short(r.text));
+        return;
+      }
+      setStatus("ok", "已连接");
+      state.groups = d.groups;
+      renderAll();
+    }).catch(function (e) {
+      if (e && e.dead) { return; }
+      setStatus("error", "连接失败");
+      showBanner("err", "无法连接设备：" + short(e && e.message ? e.message : e));
+    });
+  }
+
+  // ---- 保存 ----
+  function buildUpdates() {
+    var updates = {};
+    state.pending.forEach(function (info) {
+      if (info.secret && String(info.value).length === 0) { return; }
+      updates[info.key] = convertValue(info.value, info.type);
+    });
+    return updates;
+  }
+
+  function save() {
+    if (state.dead || state.busy) { return; }
+    var updates = buildUpdates();
+    var keys = Object.keys(updates);
+    if (keys.length === 0) {
+      showBanner("info", "没有需要保存的修改。");
+      return;
+    }
+    state.busy = true;
+    updateSaveBar();
+
+    api("/api/config", { method: "POST", body: { updates: updates } }).then(function (r) {
+      if (r.kind === "http401") { return; }
+      if (!r.ok) {
+        var detail = (r.data && r.data.message) ? String(r.data.message) : short(r.text);
+        showBanner("err", "保存失败：HTTP " + r.status + (detail ? " · " + detail : ""));
+        return;
+      }
+      var d = r.data || {};
+      if (d.ok === false) {
+        showBanner("err", "保存被拒绝：" + (d.message ? String(d.message) : "后端返回 ok=false"));
+        return;
+      }
+      var changed = Array.isArray(d.changed) ? d.changed : keys;
+      var labels = changed.map(function (k) { return state.labels.get(k) || String(k); });
+      var secretChanged = changed.filter(function (k) { return state.secretKeys.has(k); });
+      var msg = "已保存并立即生效（无需重启应用）";
+      if (labels.length) { msg += "：" + labels.join("、"); }
+      if (secretChanged.length) {
+        msg += "；已覆盖密钥：" + secretChanged.map(function (k) { return state.labels.get(k) || String(k); }).join("、");
+      }
+      showBanner("ok", msg);
+      state.pending.clear();
+      return loadConfig({ quietStatus: true, softError: true });
+    }).catch(function (e) {
+      if (e && e.dead) { return; }
+      showBanner("err", "保存请求失败：" + short(e && e.message ? e.message : e));
+    }).then(function () {
+      state.busy = false;
+      updateSaveBar();
+    });
+  }
+
+  // ---- 设备操作 ----
+  function actCloudTest() {
+    if (state.dead) { return; }
+    var btn = $("#cloudBtn");
+    var out = $("#cloudResult");
+    btn.disabled = true;
+    out.className = "result";
+    out.textContent = "测试中…";
+
+    api("/api/test-cloud", { method: "POST" }).then(function (r) {
+      if (r.kind === "http401") { out.textContent = "令牌失效"; return; }
+      if (!r.ok) {
+        out.className = "result err";
+        out.textContent = "请求失败：HTTP " + r.status + (r.text ? (" · " + short(r.text)) : "");
+        showBanner("err", "云端连通性测试请求失败：HTTP " + r.status);
+        return;
+      }
+      var d = r.data || {};
+      var sc = (d.statusCode === null || d.statusCode === undefined) ? "无（未收到响应）" : ("HTTP " + d.statusCode);
+      var lat = (d.latencyMs === null || d.latencyMs === undefined) ? "—" : (d.latencyMs + " ms");
+      var msg = (d.message === null || d.message === undefined) ? "" : String(d.message);
+      out.className = "result " + (d.ok ? "ok" : "err");
+      out.textContent = (d.ok ? "✔ 云端连通" : "✘ 云端不通") +
+        " · 状态码：" + sc + " · 耗时：" + lat + (msg ? ("\n" + msg) : "");
+      showBanner(d.ok ? "ok" : "err",
+        "云端连通性测试：" + (d.ok ? "通过" : "未通过") +
+        "（状态码 " + sc + "，耗时 " + lat + "）" + (msg ? (" · " + msg) : ""));
+    }).catch(function (e) {
+      if (e && e.dead) { return; }
+      out.className = "result err";
+      out.textContent = "测试失败：" + short(e && e.message ? e.message : e);
+      showBanner("err", "云端连通性测试失败：" + short(e && e.message ? e.message : e));
+    }).then(function () {
+      btn.disabled = state.dead;
+    });
+  }
+
+  var GIMBAL_ACTIONS = [
+    { key: "recenter", label: "云台回中", endpoint: "/api/gimbal/recenter", method: "POST" },
+    { key: "zero", label: "云台归零", endpoint: "/api/gimbal/zero", method: "POST" }
+  ];
+
+  function actionList(f) {
+    var list = [];
+    if (Array.isArray(f.actions) && f.actions.length > 0) {
+      f.actions.forEach(function (a, i) {
+        if (!a || typeof a !== "object") { return; }
+        var key = String(a.key !== undefined ? a.key : ("action" + i));
+        var label = String(a.label !== undefined ? a.label : (key || "执行"));
+        var endpoint = a.endpoint;
+        if (!endpoint) {
+          if (key.indexOf("recenter") >= 0) { endpoint = "/api/gimbal/recenter"; }
+          else if (key.indexOf("zero") >= 0) { endpoint = "/api/gimbal/zero"; }
+        }
+        if (!endpoint) { return; }
+        list.push({ key: key, label: label, endpoint: endpoint, method: a.method || "POST" });
+      });
+      if (list.length) { return list; }
+    }
+    var hint = String(f.key === undefined ? "" : f.key).toLowerCase();
+    if (hint.indexOf("recenter") >= 0) { return [GIMBAL_ACTIONS[0]]; }
+    if (hint.indexOf("zero") >= 0) { return [GIMBAL_ACTIONS[1]]; }
+    return GIMBAL_ACTIONS.slice();
+  }
+
+  function runAction(a, btn, out) {
+    if (state.dead) { return; }
+    btn.disabled = true;
+    out.className = "result";
+    out.textContent = "执行中…";
+    api(a.endpoint, { method: a.method || "POST" }).then(function (r) {
+      if (r.kind === "http401") { out.textContent = "令牌失效"; return; }
+      if (!r.ok) {
+        out.className = "result err";
+        out.textContent = "请求失败：HTTP " + r.status + (r.text ? (" · " + short(r.text)) : "");
+        showBanner("err", a.label + "请求失败：HTTP " + r.status);
+        return;
+      }
+      var d = r.data || {};
+      var extra = "";
+      if (d.yawDeg !== undefined && d.yawDeg !== null) { extra += " · yaw=" + d.yawDeg + "°"; }
+      if (d.statusCode !== undefined && d.statusCode !== null) { extra += " · 状态码=HTTP " + d.statusCode; }
+      if (d.latencyMs !== undefined && d.latencyMs !== null) { extra += " · 耗时=" + d.latencyMs + " ms"; }
+      var msg = (d.message === undefined || d.message === null) ? "" : String(d.message);
+      out.className = "result " + (d.ok ? "ok" : "err");
+      out.textContent = (d.ok ? "✔ " : "✘ ") + a.label + extra + (msg ? ("\n" + msg) : "");
+      showBanner(d.ok ? "ok" : "err", a.label + (d.ok ? "成功" : "失败") + extra + (msg ? (" · " + msg) : ""));
+    }).catch(function (e) {
+      if (e && e.dead) { return; }
+      out.className = "result err";
+      out.textContent = "执行失败：" + short(e && e.message ? e.message : e);
+      showBanner("err", a.label + "执行失败：" + short(e && e.message ? e.message : e));
+    }).then(function () {
+      btn.disabled = state.dead;
+    });
+  }
+
+  // ---- 顶部按钮 ----
+  function copyUrl() {
+    var text = window.location.href;
+    function fallback() {
+      var ta = docEl.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "readonly");
+      ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.left = "0";
+      ta.style.opacity = "0";
+      docEl.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = docEl.execCommand("copy"); } catch (e) {}
+      docEl.body.removeChild(ta);
+      showBanner(ok ? "ok" : "err", ok ? "链接已复制到剪贴板。" : "复制失败，请手动从地址栏复制。");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        showBanner("ok", "链接已复制到剪贴板。");
+      }).catch(function () { fallback(); });
+    } else {
+      fallback();
+    }
+  }
+
+  function init() {
+    bannerEl = $("#banner");
+    $("#devHost").textContent = window.location.host || window.location.hostname || "本机";
+    $("#saveBtn").addEventListener("click", save);
+    $("#copyBtn").addEventListener("click", copyUrl);
+    $("#reloadBtn").addEventListener("click", function () { window.location.reload(); });
+    $("#cloudBtn").addEventListener("click", actCloudTest);
+    $("#recenterBtn").addEventListener("click", function () { runAction(GIMBAL_ACTIONS[0], $("#recenterBtn"), $("#gimbalResult")); });
+    $("#zeroBtn").addEventListener("click", function () { runAction(GIMBAL_ACTIONS[1], $("#zeroBtn"), $("#gimbalResult")); });
+
+    updateNetwork();
+    setStatus("loading", "连接中…");
+    sessionReady.then(function (ok) {
+      if (!ok) {
+        setStatus("token", "缺少会话");
+        showBanner("err", "未建立配置会话：请用 MiBot 小屏刷新 Token 后重新扫码。");
+        disableAll();
+        updateSaveBar();
+        return;
+      }
+      loadConfig();
+    });
+  }
+
+  if (docEl.readyState === "loading") {
+    docEl.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

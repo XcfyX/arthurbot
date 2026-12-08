@@ -1,0 +1,10 @@
+# Copy this file to local.properties and fill in your own local values.
+# NEVER commit local.properties or real API keys to Git.
+
+# Path to your local Android SDK (required only for :app builds)
+sdk.dir=/path/to/Android/Sdk
+
+# Optional: OpenAI-compatible LLM / VLM endpoint for Arthur cloud brain
+# mibot.llm.baseUrl=https://api.example.com/v1
+# mibot.llm.apiKey=YOUR_API_KEY_HERE
+# mibot.llm.model=your-model-name

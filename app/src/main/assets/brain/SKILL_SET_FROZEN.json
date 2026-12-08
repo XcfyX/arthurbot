@@ -1,0 +1,120 @@
+{
+ "set": "mibot_skill_set_v1",
+ "frozen": "2026-10-07 16:42:14",
+ "skills": {
+  "stop": {
+   "name": "stop",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "立即停止当前运动并保持静止"
+  },
+  "move_forward": {
+   "name": "move_forward",
+   "args": {
+    "distance_cm": "int"
+   },
+   "allowed_ranges": {
+    "distance_cm": [
+     1,
+     200
+    ]
+   },
+   "semantic": "沿当前朝向向前移动 distance_cm 厘米"
+  },
+  "move_backward": {
+   "name": "move_backward",
+   "args": {
+    "distance_cm": "int"
+   },
+   "allowed_ranges": {
+    "distance_cm": [
+     1,
+     200
+    ]
+   },
+   "semantic": "沿当前朝向向后移动 distance_cm 厘米"
+  },
+  "rotate": {
+   "name": "rotate",
+   "args": {
+    "angle_deg": "int"
+   },
+   "allowed_ranges": {
+    "angle_deg": [
+     -180,
+     180
+    ]
+   },
+   "semantic": "原地旋转 angle_deg 度；正数=右转，负数=左转"
+  },
+  "look": {
+   "name": "look",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "对当前方向进行一次视觉观察，获取最新环境信息"
+  },
+  "look_direction": {
+   "name": "look_direction",
+   "args": {
+    "direction": "str"
+   },
+   "allowed_ranges": {
+    "direction": [
+     "left",
+     "right",
+     "front"
+    ]
+   },
+   "semantic": "对指定方向进行一次视觉观察"
+  },
+  "detect_person": {
+   "name": "detect_person",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "执行人物检测，返回目标区域内是否存在人物"
+  },
+  "detect_object": {
+   "name": "detect_object",
+   "args": {
+    "object_name": "str"
+   },
+   "allowed_ranges": {},
+   "semantic": "按名称检测指定物体是否存在"
+  },
+  "go_to": {
+   "name": "go_to",
+   "args": {
+    "location": "str"
+   },
+   "allowed_ranges": {
+    "location": [
+     "客厅",
+     "卧室",
+     "厨房",
+     "充电站",
+     "门口"
+    ]
+   },
+   "semantic": "导航前往指定已知位置；location 必须存在于已知位置集合"
+  },
+  "wait": {
+   "name": "wait",
+   "args": {
+    "seconds": "int"
+   },
+   "allowed_ranges": {
+    "seconds": [
+     1,
+     120
+    ]
+   },
+   "semantic": "原地等待 seconds 秒，不执行其它动作"
+  },
+  "report_battery": {
+   "name": "report_battery",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "上报当前电池电量状态"
+  }
+ }
+}

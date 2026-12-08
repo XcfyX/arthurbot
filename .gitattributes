@@ -1,0 +1,25 @@
+* text=auto
+*.kt text eol=lf
+*.kts text eol=lf
+*.md text eol=lf
+*.xml text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Preserve supplied contract evidence byte-for-byte for SOURCE_MANIFEST hashes.
+docs/evidence/stage2a/contract/* -text
+docs/evidence/stage2a/certification/* -text
+docs/evidence/stage2a/product_validation/* -text
+docs/evidence/stage2a/SOURCE_MANIFEST.json -text
+docs/evidence/stage2a/README_HANDOFF.md -text
+app/src/main/assets/brain/* -text whitespace=cr-at-eol
+# 嘉立创EDA 原生工程按字节保留：记录以 LF 分隔，换行符转换会破坏工程文件
+hardware/lceda-uplayer-fm1828-v1/native-r5/** -text
+hardware/lceda-uplayer-fm1828-v1/tools/libsrc/** -text
+scripts/start-product-brain.sh text eol=lf
+scripts/stop-product-brain.sh text eol=lf
+
+# Phase 5 归档：patch 与 sha256 清单必须按字节保存在版本库里，
+# 否则 autocrlf 会在检出时改写补丁行尾，导致 git apply 失败。
+archive/** -text

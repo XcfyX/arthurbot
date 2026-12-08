@@ -1,0 +1,32 @@
+# MiBot Unified Rapid Retest v1 — canonical output grammar (skill-specific args)
+# Independently rebuilt for 2026-10-07 third-party retest. Rule names use hyphens only.
+root ::= act-branch | reply-branch | clarify-branch | escalate-branch | noop-branch
+
+act-branch ::= "{" ws "\"mode\"" ws ":" ws "\"act\"" ws "," ws "\"action\"" ws ":" ws action-obj ws "}"
+reply-branch ::= "{" ws "\"mode\"" ws ":" ws "\"reply\"" ws "," ws "\"say\"" ws ":" ws string-lit ws "}"
+clarify-branch ::= "{" ws "\"mode\"" ws ":" ws "\"clarify\"" ws "," ws "\"question\"" ws ":" ws string-lit ws "}"
+escalate-branch ::= "{" ws "\"mode\"" ws ":" ws "\"escalate\"" ws "," ws "\"reason\"" ws ":" ws string-lit ws "}"
+noop-branch ::= "{" ws "\"mode\"" ws ":" ws "\"noop\"" ws "}"
+
+action-obj ::= act-stop | act-move-fwd | act-move-bwd | act-rotate | act-look | act-look-dir | act-det-person | act-det-object | act-go-to | act-wait | act-report-bat
+
+act-stop ::= "{" ws "\"skill\"" ws ":" ws "\"stop\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+act-move-fwd ::= "{" ws "\"skill\"" ws ":" ws "\"move_forward\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"distance_cm\"" ws ":" ws int-1-200 ws "}" ws "}"
+act-move-bwd ::= "{" ws "\"skill\"" ws ":" ws "\"move_backward\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"distance_cm\"" ws ":" ws int-1-200 ws "}" ws "}"
+act-rotate ::= "{" ws "\"skill\"" ws ":" ws "\"rotate\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"angle_deg\"" ws ":" ws int-neg-180-180 ws "}" ws "}"
+act-look ::= "{" ws "\"skill\"" ws ":" ws "\"look\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+act-look-dir ::= "{" ws "\"skill\"" ws ":" ws "\"look_direction\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"direction\"" ws ":" ws dir-value ws "}" ws "}"
+act-det-person ::= "{" ws "\"skill\"" ws ":" ws "\"detect_person\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+act-det-object ::= "{" ws "\"skill\"" ws ":" ws "\"detect_object\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"object_name\"" ws ":" ws string-lit ws "}" ws "}"
+act-go-to ::= "{" ws "\"skill\"" ws ":" ws "\"go_to\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"location\"" ws ":" ws string-lit ws "}" ws "}"
+act-wait ::= "{" ws "\"skill\"" ws ":" ws "\"wait\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"seconds\"" ws ":" ws int-1-120 ws "}" ws "}"
+act-report-bat ::= "{" ws "\"skill\"" ws ":" ws "\"report_battery\"" ws "," ws "\"args\"" ws ":" ws "{" ws "}" ws "}"
+
+dir-value ::= "\"left\"" | "\"right\"" | "\"front\""
+int-1-200 ::= [1-9] | [1-9] [0-9] | "1" [0-9] [0-9] | "200"
+int-neg-180-180 ::= "-" int-0-180 | int-0-180
+int-0-180 ::= "180" | "1" [0-7] [0-9] | [1-9] [0-9] | [0-9]
+int-1-120 ::= [1-9] | [1-9] [0-9] | "1" [0-1] [0-9] | "120"
+string-lit ::= "\"" char* "\""
+char ::= [^"\\] | "\\" ["\\/bfnrt]
+ws ::= [ \t\n]*

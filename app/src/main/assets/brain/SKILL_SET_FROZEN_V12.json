@@ -1,0 +1,121 @@
+{
+ "set": "mibot_skill_set_v12",
+ "frozen": "2026-11-22",
+ "based_on": "mibot_skill_set_v1 (2026-10-07 16:42:14) + 8 extension skills from Skills.kt / BrainRequest.availableSkills",
+ "skills": {
+  "stop": {
+   "name": "stop",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "立即停止当前运动并保持静止"
+  },
+  "move_forward": {
+   "name": "move_forward",
+   "args": {"distance_cm": "int"},
+   "allowed_ranges": {"distance_cm": [1, 200]},
+   "semantic": "沿当前朝向向前移动 distance_cm 厘米"
+  },
+  "move_backward": {
+   "name": "move_backward",
+   "args": {"distance_cm": "int"},
+   "allowed_ranges": {"distance_cm": [1, 200]},
+   "semantic": "沿当前朝向向后移动 distance_cm 厘米"
+  },
+  "rotate": {
+   "name": "rotate",
+   "args": {"angle_deg": "int"},
+   "allowed_ranges": {"angle_deg": [-180, 180]},
+   "semantic": "原地旋转 angle_deg 度；正数=右转，负数=左转"
+  },
+  "look": {
+   "name": "look",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "对当前方向进行一次视觉观察，获取最新环境信息"
+  },
+  "look_direction": {
+   "name": "look_direction",
+   "args": {"direction": "str"},
+   "allowed_ranges": {"direction": ["left", "right", "front"]},
+   "semantic": "对指定方向进行一次视觉观察"
+  },
+  "detect_person": {
+   "name": "detect_person",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "执行人物检测，返回目标区域内是否存在人物"
+  },
+  "detect_object": {
+   "name": "detect_object",
+   "args": {"object_name": "str"},
+   "allowed_ranges": {},
+   "semantic": "按名称检测指定物体是否存在"
+  },
+  "go_to": {
+   "name": "go_to",
+   "args": {"location": "str"},
+   "allowed_ranges": {"location": ["客厅", "卧室", "厨房", "充电站", "门口"]},
+   "semantic": "导航前往指定已知位置；location 必须存在于已知位置集合"
+  },
+  "wait": {
+   "name": "wait",
+   "args": {"seconds": "int"},
+   "allowed_ranges": {"seconds": [1, 120]},
+   "semantic": "原地等待 seconds 秒，不执行其它动作"
+  },
+  "report_battery": {
+   "name": "report_battery",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "上报当前电池电量状态"
+  },
+  "explore": {
+   "name": "explore",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "自主探索周围环境：小步移动、转向观察（Skills.kt Skill.Explore）"
+  },
+  "inspect": {
+   "name": "inspect",
+   "args": {},
+   "allowed_ranges": {},
+   "semantic": "对当前状态做一次检视并汇总快照（Skills.kt Skill.Inspect）"
+  },
+  "speak": {
+   "name": "speak",
+   "args": {"text": "str"},
+   "allowed_ranges": {"text_length": [1, 500]},
+   "semantic": "把 text 作为语音说出（Skills.kt Skill.Speak，ExecutionValidator 限 500 字）"
+  },
+  "back_away": {
+   "name": "back_away",
+   "args": {"distance_cm": "int"},
+   "allowed_ranges": {"distance_cm": [1, 30]},
+   "semantic": "沿当前朝向向后退 distance_cm 厘米脱困（Skills.kt Skill.BackAway 0.01~0.3 m）"
+  },
+  "rotate_to": {
+   "name": "rotate_to",
+   "args": {"heading_deg": "int"},
+   "allowed_ranges": {"heading_deg": [-180, 180]},
+   "semantic": "原地转向绝对朝向 heading_deg 度（CCW 正，匹配 odom headingDeg；Skills.kt Skill.RotateTo ±π）"
+  },
+  "approach": {
+   "name": "approach",
+   "args": {"target_id": "str"},
+   "allowed_ranges": {"target_id_length": [1, 100]},
+   "semantic": "接近 target_id 指定的已感知目标（Skills.kt Skill.Approach）"
+  },
+  "follow": {
+   "name": "follow",
+   "args": {"target_id": "str"},
+   "allowed_ranges": {"target_id_length": [1, 100]},
+   "semantic": "跟随 target_id 指定的目标移动（Skills.kt Skill.Follow）"
+  },
+  "search": {
+   "name": "search",
+   "args": {"target_id": "str"},
+   "allowed_ranges": {"target_id_length": [1, 100]},
+   "semantic": "搜索 target_id 指定的目标（Skills.kt Skill.Search）"
+  }
+ }
+}

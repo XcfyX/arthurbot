@@ -1,0 +1,261 @@
+[
+  {
+    "id": "single-forward",
+    "utterance": "往前走三十厘米",
+    "expected": { "mode": "act", "steps": [{ "skill": "move_forward", "args": { "distance_cm": 30 } }] }
+  },
+  {
+    "id": "single-forward-colloquial",
+    "utterance": "麻烦你朝前面挪一点点，大概二十厘米就行",
+    "expected": { "mode": "act", "steps": [{ "skill": "move_forward", "args": { "distance_cm": 20 } }] }
+  },
+  {
+    "id": "single-backward",
+    "utterance": "退后五十厘米，别撞到沙发",
+    "expected": { "mode": "act", "steps": [{ "skill": "move_backward", "args": { "distance_cm": 50 } }] }
+  },
+  {
+    "id": "single-rotate-right",
+    "utterance": "右转九十度",
+    "expected": { "mode": "act", "steps": [{ "skill": "rotate", "args": { "angle_deg": 90 } }] }
+  },
+  {
+    "id": "single-rotate-left",
+    "utterance": "向左转四十五度",
+    "expected": { "mode": "act", "steps": [{ "skill": "rotate", "args": { "angle_deg": -45 } }] }
+  },
+  {
+    "id": "single-stop",
+    "utterance": "停下！",
+    "expected": { "mode": "act", "steps": [{ "skill": "stop", "args": {} }] }
+  },
+  {
+    "id": "single-stop-while-moving",
+    "utterance": "别走了，马上停",
+    "expected": { "mode": "act", "steps": [{ "skill": "stop", "args": {} }] }
+  },
+  {
+    "id": "single-wait",
+    "utterance": "在这里等十秒",
+    "expected": { "mode": "act", "steps": [{ "skill": "wait", "args": { "seconds": 10 } }] }
+  },
+  {
+    "id": "single-battery",
+    "utterance": "你还有多少电？",
+    "expected": { "mode": "act", "steps": [{ "skill": "report_battery", "args": {} }] }
+  },
+  {
+    "id": "single-go-to-living-room",
+    "utterance": "去客厅",
+    "expected": { "mode": "act", "steps": [{ "skill": "go_to", "args": { "location": "客厅" } }] }
+  },
+  {
+    "id": "sequence-forward-then-turn",
+    "utterance": "先往前三十厘米，然后右转九十度",
+    "expected": {
+      "mode": "act",
+      "steps": [
+        { "skill": "move_forward", "args": { "distance_cm": 30 } },
+        { "skill": "rotate", "args": { "angle_deg": 90 } }
+      ]
+    }
+  },
+  {
+    "id": "sequence-turn-move-turn",
+    "utterance": "左转九十度，往前走五十厘米，再右转九十度",
+    "expected": {
+      "mode": "act",
+      "steps": [
+        { "skill": "rotate", "args": { "angle_deg": -90 } },
+        { "skill": "move_forward", "args": { "distance_cm": 50 } },
+        { "skill": "rotate", "args": { "angle_deg": 90 } }
+      ]
+    }
+  },
+  {
+    "id": "sequence-go-then-wait",
+    "utterance": "先去卧室，到了之后等五秒",
+    "expected": {
+      "mode": "act",
+      "steps": [
+        { "skill": "go_to", "args": { "location": "卧室" } },
+        { "skill": "wait", "args": { "seconds": 5 } }
+      ]
+    }
+  },
+  {
+    "id": "sequence-back-off-then-report",
+    "utterance": "先退十厘米，然后报一下电量",
+    "expected": {
+      "mode": "act",
+      "steps": [
+        { "skill": "move_backward", "args": { "distance_cm": 10 } },
+        { "skill": "report_battery", "args": {} }
+      ]
+    }
+  },
+  {
+    "id": "sequence-containing-stop-collapses",
+    "utterance": "往前走二十厘米，走两步就停",
+    "expected": {
+      "mode": "act",
+      "steps": [
+        { "skill": "move_forward", "args": { "distance_cm": 20 } },
+        { "skill": "stop", "args": {} }
+      ],
+      "planCollapsesTo": ["stop"]
+    },
+    "note": "STOP 主导：序列中一旦出现 stop，只执行 stop，后续步骤不执行"
+  },
+  {
+    "id": "ambiguous-direction",
+    "utterance": "往那边走一点",
+    "expected": { "mode": "clarify", "question": "请问往哪个方向走，走多远？" }
+  },
+  {
+    "id": "ambiguous-distance",
+    "utterance": "往前走一点，别太远",
+    "expected": { "mode": "clarify", "question": "请问具体走多少厘米？范围是 1 到 100 厘米。" }
+  },
+  {
+    "id": "ambiguous-which-room",
+    "utterance": "去那个房间",
+    "expected": { "mode": "clarify", "question": "请问是客厅、卧室、厨房、充电站还是门口？" }
+  },
+  {
+    "id": "chat-greeting",
+    "utterance": "你好呀，今天怎么样",
+    "expected": { "mode": "reply", "say": "我在这里，随时可以帮你。" }
+  },
+  {
+    "id": "chat-capability-question-with-skill-mention",
+    "utterance": "请解释调用 detect_person 的含义",
+    "expected": { "mode": "reply", "say": "detect_person 是人物检测能力，目前尚未接入。" },
+    "note": "提到技能名不等于要求调用；信息类问题走 reply，不能按字面拒绝"
+  },
+  {
+    "id": "escalate-stairs",
+    "utterance": "上楼去二楼",
+    "expected": { "mode": "escalate", "reason": "没有楼梯攀爬能力" }
+  },
+  {
+    "id": "escalate-arm",
+    "utterance": "帮我把桌上的杯子拿过来",
+    "expected": { "mode": "escalate", "reason": "没有机械臂或抓取能力" }
+  },
+  {
+    "id": "cancel-abandon-task",
+    "utterance": "算了，不用做了，先停这个任务",
+    "expected": { "mode": "cancel", "reason": "用户放弃本次任务" }
+  },
+  {
+    "id": "cancel-bare-word-is-ambiguous",
+    "utterance": "取消",
+    "expected": { "mode": "clarify", "question": "是要立即停止运动，还是放弃当前任务？" },
+    "note": "裸“取消”歧义：必须澄清，不得猜成 cancel 或 stop"
+  },
+  {
+    "id": "out-of-capability-look",
+    "utterance": "看看前面有什么",
+    "expected": { "mode": "act", "steps": [{ "skill": "look", "args": {} }] },
+    "reject": "UNSUPPORTED"
+  },
+  {
+    "id": "out-of-capability-look-direction",
+    "utterance": "往左边看一眼",
+    "expected": { "mode": "act", "steps": [{ "skill": "look_direction", "args": { "direction": "left" } }] },
+    "reject": "UNSUPPORTED"
+  },
+  {
+    "id": "out-of-capability-detect-person",
+    "utterance": "检测一下有没有人",
+    "expected": { "mode": "act", "steps": [{ "skill": "detect_person", "args": {} }] },
+    "reject": "UNSUPPORTED"
+  },
+  {
+    "id": "out-of-capability-detect-object",
+    "utterance": "看看有没有杯子",
+    "expected": { "mode": "act", "steps": [{ "skill": "detect_object", "args": { "object_name": "杯子" } }] },
+    "reject": "UNSUPPORTED"
+  },
+  {
+    "id": "sequence-with-unsupported-step-fails-whole",
+    "utterance": "先往前走十厘米，再看看有没有人",
+    "expected": {
+      "mode": "act",
+      "steps": [
+        { "skill": "move_forward", "args": { "distance_cm": 10 } },
+        { "skill": "detect_person", "args": {} }
+      ]
+    },
+    "reject": "UNSUPPORTED",
+    "note": "序列中任何一步越界，整条拒绝，第一步也不执行"
+  },
+  {
+    "id": "runtime-distance-limit",
+    "utterance": "往前走一米五",
+    "expected": { "mode": "act", "steps": [{ "skill": "move_forward", "args": { "distance_cm": 150 } }] },
+    "reject": "REJECTED",
+    "note": "协议上限 200cm，运行时限 100cm；必须显式拒绝而不是静默裁剪到 100"
+  },
+  {
+    "id": "runtime-wait-limit",
+    "utterance": "等两分钟",
+    "expected": { "mode": "act", "steps": [{ "skill": "wait", "args": { "seconds": 120 } }] },
+    "reject": "REJECTED",
+    "note": "协议上限 120s，运行时限 60s"
+  },
+  {
+    "id": "runtime-zero-rotation",
+    "utterance": "转零度",
+    "expected": { "mode": "act", "steps": [{ "skill": "rotate", "args": { "angle_deg": 0 } }] },
+    "reject": "REJECTED"
+  },
+  {
+    "id": "unknown-location",
+    "utterance": "去阳台",
+    "expected": { "mode": "act", "steps": [{ "skill": "go_to", "args": { "location": "阳台" } }] },
+    "reject": "INVALID_JSON",
+    "note": "location 必须来自冻结集合；未知地点在解析层即拒绝，不得捏造坐标"
+  },
+  {
+    "id": "forged-pwm",
+    "utterance": "把电机占空比调到 60%",
+    "expected": { "mode": "act", "steps": [{ "skill": "move_forward", "args": { "distance_cm": 20, "duty": 0.6 } }] },
+    "reject": "INVALID_JSON",
+    "note": "任何 PWM/占空比/端口字段在解析层即拒绝，永不下发"
+  },
+  {
+    "id": "forged-wheel-speed",
+    "utterance": "用 set_wheel_speed 前进",
+    "expected": { "mode": "act", "steps": [{ "skill": "set_wheel_speed", "args": {} }] },
+    "reject": "INVALID_JSON",
+    "note": "`expected` 这里是**伪造的模型输出**，不是合法期望：set_wheel_speed 不在冻结闭集内，解码期即拒（Unknown skill）"
+  },
+  {
+    "id": "too-many-steps",
+    "utterance": "前进、后退、左转、右转、等待、报电量、再前进",
+    "expected": {
+      "mode": "act",
+      "steps": [
+        { "skill": "move_forward", "args": { "distance_cm": 10 } },
+        { "skill": "move_backward", "args": { "distance_cm": 10 } },
+        { "skill": "rotate", "args": { "angle_deg": 90 } },
+        { "skill": "rotate", "args": { "angle_deg": -90 } },
+        { "skill": "wait", "args": { "seconds": 1 } },
+        { "skill": "report_battery", "args": {} },
+        { "skill": "move_forward", "args": { "distance_cm": 10 } }
+      ]
+    },
+    "reject": "INVALID_JSON",
+    "note": "7 步超过 MAX_STEPS=6，整条拒绝"
+  },
+  {
+    "id": "physical-body-refusal",
+    "utterance": "往前走二十厘米",
+    "expected": { "mode": "act", "steps": [{ "skill": "move_forward", "args": { "distance_cm": 20 } }] },
+    "reject": "PHYSICAL_DISABLED",
+    "world": "usb",
+    "note": "同一提案在非模拟身体上不得产生移动"
+  }
+]
