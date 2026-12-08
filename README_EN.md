@@ -9,133 +9,165 @@
 
 ---
 
-## Why ArthurBot?
+## What Is ArthurBot?
 
-A lot of people are currently raising AI agents on their desktops and in chat apps — whether it's **OpenClaw**, **DeepSeek's "DaFeiYu" (大肥鱼 / DeepSeek Harness)**, or custom personal agents with memory, personas, and plugins. They're fun and capable, yet still trapped behind a flat chat box.
+A lot of people are raising AI agents on their desktops and in chat apps — **OpenClaw**, **DeepSeek's "DaFeiYu" (大肥鱼 / DeepSeek Harness)**, or custom LLM agents with memory and plugins. They're fun, yet still stuck behind a flat screen.
 
-**ArthurBot** is built around a simple maker idea: **take an old Android phone gathering dust in a drawer, pair it with an inexpensive ESP32-S3 robot chassis, and let your AI agent step into the physical world.**
+**ArthurBot** is built on a straightforward maker idea: **take a spare Android phone sitting in a drawer, bolt it onto an ESP32-S3 4-wheel robot chassis, and let your AI agent step into the real world.**
 
-The phone screen becomes its expressive 60fps face, its cameras become its eyes, its mic and speaker become its ears and voice, and the ESP32-S3 drives the wheels, 360° lidar, and yaw gimbal. You can use ArthurBot directly as a **physical body for "DaFeiYu" (大肥鱼), OpenClaw, DeepSeek, Qwen, Claude, Gemini, or any OpenAI-compatible LLM/VLM** — so your agent can turn to look at you, roam the room, remember where you left your mug, invent new facial expressions, and put on tiny embodied shows.
+The phone screen becomes its expressive 60fps face, its cameras become its eyes, its mic and speaker become its ears and voice, and the ESP32-S3 drives four encoder motors, a 360° lidar, an MPU6050 IMU, and a yaw gimbal as its neck and legs. Plug in **"DaFeiYu", OpenClaw, DeepSeek, Qwen, Claude, Gemini, or any OpenAI-compatible LLM/VLM** and give it a real body that turns to look at you, roams your room, remembers where objects live, and invents its own expressions and mini-shows.
 
-> **Design Philosophy: Let the LLM be fun; let deterministic code keep everyone safe.**  
-> We never trust prompt engineering alone to stop a hallucination from driving a robot off a desk. Every physical safety invariant (instant `STOP` latch, dead-man anti-restart, 250ms firmware lease watchdog, and single-axis gimbal guards) is enforced in deterministic `:core` and firmware code, continuously verified by **2,228 JVM unit tests**.
-
----
-
-## Key Features
-
-### 1. Plug-and-Play Physical Body for "DaFeiYu", OpenClaw & Any AI Agent
-- **OpenAI-Compatible Brain Routing**: Connect any OpenAI-compatible chat/vision API or local model backend. Point it at your DaFeiYu / OpenClaw gateway or cloud LLM, give it a persona, and your agent immediately gains eyes, voice, a face, and wheels.
-- **Canonical Embodied Skill Protocol**: The model never touches raw motor PWM or hardware pins. It emits validated high-level skills (move, turn, gimbal pan, observe scene, patrol, speak, express) that pass through a single Runtime authority with queuing, cancellation, and honest receipts.
-- **No-Model Safe Fallback**: When the cloud or local model is unreachable, ArthurBot falls back deterministically — cancelling any lingering motion and speaking an honest status notice instead of guessing commands.
-
-### 2. Expressive 60fps Face & Procedural Robot Sound Engine
-- **Alive, Not Static Sprites**: 18 built-in idle expressions paired with 19 expression-interactive 60fps vector props (`FaceVectorPropsRenderer`) and real-time `GAZE_TRACK` eye tracking.
-- **Self-Invented Expressions & Embodied Shows**: Models can dynamically invent new parametric expressions and vector doodles (`CustomExpressionRegistry`) and choreograph multi-step embodied shows combining speech, face, melody, and movement (`CustomEmbodiedShow`).
-- **24kHz Procedural Micro-Sounds (`ArthurSoundSynthesizer`)**: Zero external sound packs required — synthesizes subtle robotic chirps, acknowledgements, curiosity cues, and alerts in real time.
-
-### 3. Memory, Continuous Drives & Environment Sensing
-- **Long-Term Memory & Drives**: Working memory, 2-gram recall with fuzzy deduplication, continuous mood/energy drives, sleep consolidation, and a `SemanticObjectMap` that tracks where objects are and notices when something has moved.
-- **Multi-Modal Perception**: Ambient light and music-beat sensing (`AmbientEnvSensorMonitor`), on-device depth estimation (MiDaS), and object detection (EfficientDet-Lite0).
-
-### 4. Deterministic Safety Rails (`:core` — 2,228 Unit Tests Passing)
-- **STOP Wins Immediately**: Triggering `STOP` or E-STOP immediately cancels active turns, halts both chassis and gimbal, and latches `motionStopLatch` until an explicit local resume.
-- **Dead-Man Anti-Restart (`MotionHandoff`)**: Once a manual press is voided by `STOP`, a fault, or a firmware identity change (`boot|session|epoch`), clearing the latch while still holding **never** resumes motion; a finger-up (`holding = false`) is mandatory before a fresh press.
-- **Fail-Closed Permits & 250ms Lease Watchdog (`SafetyValidator` / `CountGoalDriver`)**: Every finite-distance motion frame carries a firmware-clock expiry (max 250ms lease). Silent links or dropped renewals halt automatically and surface `LOST / FEEDBACK_STALE` — silence is never mistaken for completion.
-- **Dual-Link Resilience & Kinematics Guards**: BLE GATT + Wi-Fi (W1 protocol) coordination; yaw-only gimbals reject non-zero pitch (`tiltRad != 0`) as `INVALID` rather than silently remapping axes.
+> **Design Philosophy: Let the LLM be fun; let deterministic code and hardware fuses keep everyone safe.**  
+> Hardware protection pairs a 4A main fuse, dual 2A motor-branch fuses, and a 250ms firmware lease watchdog; software `:core` locks down instant `STOP`, dead-man anti-restart, and fail-closed permits under **2,228 JVM unit tests**.
 
 ---
 
-## Architecture & Repository Layout
+## Hardware Architecture & BOM
+
+You can run the full simulation suite (`./gradlew :core:test`) with zero hardware. To build a physical ArthurBot, here is the verified reference hardware stack:
+
+### Physical Anatomy
+- **Head (Brain + Face + Eyes + Voice)**: Spare Android 10+ phone (reference: Xiaomi Mi 9) mounted on a top yaw gimbal; talks to the chassis over BLE GATT / Wi-Fi (W1 protocol) and drives the gimbal over BLE.
+- **Neck (Yaw-Only Gimbal)**: Reference **Philips DLK35102** single-axis yaw gimbal (±90° soft limit, no physical pitch axis).
+- **Chassis (Drive + Sensing + Protection)**: 4 independent geared DC encoder motors + `2× AT8236` dual H-bridge drivers + `ESP32-S3-DevKitC-1` + `MPU6050 (GY-521)` IMU + `FM1828` 360° lidar + 3S Li-ion battery with 5V/3.3V buck power board.
+
+### Bill of Materials (BOM)
+
+| Category | Reference Part / Spec | Qty | Notes |
+| :--- | :--- | :---: | :--- |
+| Onboard Compute & Face | Spare Android 10+ phone (e.g., Xiaomi Mi 9) | 1 | Front screen = robot face; cameras & audio built-in |
+| Head Gimbal | Single-axis yaw gimbal (e.g., Philips DLK35102) | 1 | Mounted centered on top deck; ±90° yaw only |
+| Chassis MCU | **ESP32-S3-DevKitC-1** (44-pin) | 1 | Runs `firmware/motor-bench/` (PWM, PCNT encoders, BLE/Wi-Fi, watchdog) |
+| Motor Drivers | **AT8236** dual-channel H-bridge module | 2 | 2 wheels per module; default **24kHz Drive-Brake** PWM (quiet, strong startup torque) |
+| Drive Motors | Geared DC motor + quadrature Hall encoder (JST ZH 6P) | 4 | 7 PPR × 4 edges × 100:1 gear = **2,800 CPR** nominal (`19.7104 counts/mm` bench scale, ~45.2mm eff. wheel dia.) |
+| Lidar | **FM1828** 360° Lidar | 1 | 3.3V UART; mount on an unobstructed horizontal plane |
+| IMU | **MPU6050 (GY-521 module)** | 1 | I2C `0x68`; used for closed-loop yaw turns & heading hold (`YawControl`) |
+| Power Monitor (Optional) | **INA226** (`0.002Ω` R002 shunt module) | 0 or 1 | Series on main positive rail; if omitted, bridge with a 20AWG 4A bypass jumper |
+| Battery & Buck Board | **3S Li-ion pack (with BMS)** + 5V/3.3V buck board | 1 set | 3S feeds motor rail; buck supplies 5V (ESP32) and 3.3V (sensors) |
+| Fuses | **4A main fuse ×1** + **2A driver branch fuses ×2** (≥32VDC) | 3 sets | Keep external fuse holders; never rely on MCU pins to survive a stall |
+| Hardware & Wiring | Chassis frame, M3 standoffs (10mm/15mm), 20AWG/22AWG wire | 1 set | 20AWG for battery/motor power, 22AWG for 5V/3.3V rails (never thin DuPont wires for power) |
+
+---
+
+## Wiring & ESP32-S3 Pinout
+
+All pins below match `firmware/motor-bench/motor_bench/Config.h` verbatim:
+
+### 1. Power Tree (3S Battery + 3-Fuse Protection)
 
 ```text
-+-------------------------------------------------------------------+
-|  :app — Android Embodied Interaction Layer                        |
-|  - 60fps Face & Vector Props / 24kHz Procedural Micro-Sounds      |
-|  - Camera Perception / Voice / Memory & Drives / Pluggable LLMs   |
-+---------------------------------+---------------------------------+
-                                  |
-+---------------------------------v---------------------------------+
-|  :core — Pure Kotlin Safety & Motion Engine (2,228 JVM Tests)     |
-|  - SafetyGate & SafetyValidator (fail-closed permits & deadlines) |
-|  - MotionHandoff (dual-link handoff & dead-man anti-restart)      |
-|  - CountGoalDriver & CountGoalTask (W1 framing & 250ms lease TTL) |
-|  - AutonomousLoop (Sense -> Plan -> Act -> Observe + STOP rollback)|
-|  - SensorFusion / Software Simulation Body (SOFTWARE_SIM) & P3    |
-+---------------------------------+---------------------------------+
-                                  | BLE GATT / Wi-Fi (W1 Protocol)
-+---------------------------------v---------------------------------+
-|  firmware/ — ESP32-S3 Chassis Firmware & Hardware Watchdog        |
-|  - Motor PID / Encoder Counts / Lease Watchdog / FM1828 Lidar     |
-+-------------------------------------------------------------------+
+3S Battery (+) ──[ BMS + 4A Main Fuse ]──▶ BAT_RAW
+                                             │
+                           [ Optional: INA226 R002 Shunt ]
+                           (Or 20AWG 4A bypass jumper if omitted)
+                                             │
+                                            VBAT
+                  ┌──────────────────────────┼──────────────────────────┐
+                  ▼                          ▼                          ▼
+          [ 2A Branch Fuse ]         [ 2A Branch Fuse ]         [ 5V/3.3V Buck Board ]
+                  │                          │                          │
+           AT8236 Driver #1           AT8236 Driver #2         ┌────────┴────────┐
+            (LF / LR wheels)           (RF / RR wheels)        ▼                 ▼
+                                                         5V (to ESP32)    3.3V (sensors/enc)
+
+3S Battery (-) ──▶ Common GND ──▶ AT8236 ×2 / Buck Board / ESP32-S3 / Sensors
 ```
 
-| Directory / Module | Purpose |
-| :--- | :--- |
-| `core/` | Pure JVM/Kotlin safety gates, state machines, motion control, autonomous loop, sensor fusion & 2,228 simulation tests |
-| `app/` | De-personalized Arthur Android runtime (face/sound engine, vision perception, BLE/Wi-Fi transport, gimbal controller) |
-| `host/` | Pure-JVM remote host service and configuration router (zero third-party transport dependencies) |
-| `firmware/` | ESP32-S3 firmware (`motor-bench`), BLE/Wi-Fi W1 protocol, and C++ host safety tests |
-| `.github/workflows/ci.yml` | GitHub Actions CI running `:core:test` on every push and pull request |
+> **Back-Feed Warning**: Before plugging USB into the ESP32-S3 for flashing/debugging, **disconnect the 3S battery and remove the external 5V jumper (JP1)** so the 5V buck rail never back-feeds your PC's USB port.
+
+### 2. ESP32-S3 GPIO Pinout Table
+
+| Subsystem | Signal | ESP32-S3 GPIO | Firmware Convention |
+| :--- | :--- | :--- | :--- |
+| **Front-Left (LF)** | Motor `IN1 / IN2` | `GPIO10` / `GPIO11` | `inverted = false` |
+| | Encoder `A / B` | `GPIO39` / `GPIO40` | Forward roll = positive counts |
+| **Rear-Left (LR)** | Motor `IN1 / IN2` | `GPIO41` / `GPIO42` | `inverted = false` |
+| | Encoder `A / B` | `GPIO1` / `GPIO2` | Forward roll = positive counts |
+| **Front-Right (RF)** | Motor `IN1 / IN2` | `GPIO17` / `GPIO18` | `inverted = true` (mirrored mount) |
+| | Encoder `A / B` | `GPIO15` / `GPIO16` | Matches motor inversion bit |
+| **Rear-Right (RR)** | Motor `IN1 / IN2` | `GPIO6` / `GPIO7` | `inverted = true` (mirrored mount) |
+| | Encoder `A / B` | `GPIO4` / `GPIO5` | Matches motor inversion bit |
+| **I2C Bus** | `SDA / SCL` | `GPIO8` / `GPIO9` | MPU6050 (`0x68`) + optional INA226 |
+| | `MPU_INT / INA_ALERT` | `GPIO38` / `GPIO47` | Sensor interrupt / power alert |
+| **UART Expansion** | `TX / RX` | `GPIO12` / `GPIO13` | 3.3V TTL (lidar / peripheral bus) |
+| **Reserved Servos** | `SERVO1 / SERVO2` | `GPIO14` / `GPIO21` | 5V power, 3.3V signal (hardware reserved) |
+
+*Reserved pins: Do not repurpose boot/USB pins (`GPIO0/3/19/20/45/46`) or flash/PSRAM pins (`GPIO35–37`).*
+
+### 3. 6-Pin Motor Harness Reference (JST ZH 6P)
+
+| Pin | Typical Color | Signal | Notes |
+| :---: | :---: | :--- | :--- |
+| 1 | Red | `M2 / Driver OUT2` | Rated 1A/contact; verify continuity before powering |
+| 2 | Black | `Encoder 3.3V` | **Never connect to 5V or VBAT** |
+| 3 | Yellow | `Encoder B` | To wheel `ENC_B` |
+| 4 | Green | `Encoder A` | To wheel `ENC_A` |
+| 5 | Blue | `GND` | Common ground |
+| 6 | White | `M1 / Driver OUT1` | To AT8236 output |
 
 ---
 
-## Reference Hardware BOM
+## 5-Step Physical Assembly & First Bring-Up
 
-You can run the full simulation and test suite with **no hardware at all**. For a physical build, here is the reference stack tested by the author:
+### Step 1: Mechanical Assembly
+1. Mount all 4 geared encoder motors onto your chassis using the standard robot frame: **`+X` forward, `+Y` left, `+Z` up**.
+2. Mount the ESP32-S3, two AT8236 drivers, and buck power board on M3 standoffs. **Keep the ESP32-S3 PCB antenna clear of metal boards and heavy wire looms** above and below.
+3. Rigidly mount the **MPU6050 (GY-521)** (reference orientation: board `+Y` forward, `+X` right, `+Z` up → `(X,Y,Z)=(imuY,-imuX,imuZ)`).
+4. Mount the **FM1828 lidar** level with an unobstructed 360° view, and center the **yaw gimbal (DLK35102) + spare Android phone** on the top deck with full ±90° clearance.
 
-| Component | Reference Hardware | Role |
-| :--- | :--- | :--- |
-| Onboard Compute & Face | Spare Android 10+ phone (e.g., Xiaomi Mi 9) | 60fps face display, cameras, audio I/O, and Android runtime |
-| Chassis MCU | ESP32-S3-DevKitC-1 | Motor control, encoder counting, BLE/Wi-Fi, and 250ms watchdog |
-| Lidar | FM1828 360° Lidar | Mapping, relocalization, and forward obstacle guarding |
-| Head Gimbal | Yaw-only gimbal (e.g., Philips DLK35102) | Horizontal head tracking (±90° soft limit, no physical pitch axis) |
+### Step 2: Continuity Check & Bare Power-On
+1. **Before inserting the ESP32, AT8236, or sensors**, check with a multimeter that `VBAT`, `5V`, `3.3V`, and `GND` have zero shorts.
+2. Connect the 3S battery (through the 4A main fuse), verify clean `5.0V` and `3.3V` rails, then **power off** before plugging in modules and the 2A driver fuses.
 
----
+### Step 3: Flash ESP32-S3 Firmware
+1. Copy and edit `firmware/motor-bench/motor_bench/CommSecrets.example.h` and `WifiSecrets.example.h` (never commit real credentials).
+2. Compile and flash `firmware/motor-bench/motor_bench/motor_bench.ino` via Arduino CLI or PlatformIO (C++ host safety tests live in `firmware/motor-bench/tests/`).
 
-## Quick Start
+### Step 4: Wheels-Off-Ground First Test (Mandatory!)
+1. **Elevate the chassis so all 4 wheels spin freely in the air**, with a hand on the power switch.
+2. Jog each wheel (`LF / LR / RF / RR`) at low PWM and confirm:
+   - Positive commands roll each wheel **forward**;
+   - Encoder counts increment **positively** (swap physical A/B if reversed);
+   - Pressing `STOP` or releasing manual hold cuts motor output within 250ms.
 
-### 1. Zero-Hardware Simulation & Core Tests (Recommended First Step)
-Requires **JDK 17+** only:
-```bash
-git clone https://github.com/XcfyX/arthurbot.git
-cd arthurbot
-
-# Linux / macOS
-./gradlew :core:test
-
-# Windows PowerShell
-.\gradlew.bat :core:test
-```
-
-### 2. Connect Your AI Agent ("DaFeiYu" / OpenClaw / Any LLM) & Build Android APK
-1. Copy the config template (never commit real API keys):
+### Step 5: Build the App & Give Your AI Agent a Body
+1. **Run the zero-hardware core test suite (JDK 17+ only)**:
+   ```bash
+   git clone https://github.com/XcfyX/arthurbot.git
+   cd arthurbot
+   ./gradlew :core:test
+   ```
+2. **Configure local template & voice AAR**:
    ```bash
    cp local.properties.example local.properties
    ```
-   Set `sdk.dir` in `local.properties`, then configure your OpenAI-compatible LLM/VLM endpoint inside the app settings or remote config panel.
-2. Place `sherpa-onnx-2.0.3.aar` from upstream [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) into `app/libs/` (gitignored, not bundled in this repo).
-3. Build the debug APK:
+   Set `sdk.dir`, and place `sherpa-onnx-2.0.3.aar` from [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) in `app/libs/` (gitignored).
+3. **Build & install the Android APK**:
    ```bash
    ./gradlew :app:assembleDebug
    ```
-
-### 3. Flash ESP32-S3 Firmware
-Firmware sources live in `firmware/motor-bench/` (Arduino CLI / PlatformIO compatible), with C++ host-side safety tests in `firmware/motor-bench/tests/`.
+4. Pair the phone with your ESP32-S3 chassis & gimbal, enter your **"DaFeiYu" / OpenClaw / DeepSeek / OpenAI-compatible API** in settings, put the bot on the floor, and call its name.
 
 ---
 
-## Safety Disclaimer
+## Software Highlights & Repo Layout
 
-This repository contains real motor-control and firmware communication code. **Physical motors, Li-ion batteries, lidar units, and mechanical gimbals carry real-world hazards.**
+- **Plug-and-Play Body for "DaFeiYu", OpenClaw & Any LLM/VLM**: OpenAI-compatible routing, Canonical Skill protocol, and deterministic no-model safe fallback.
+- **Expressive 60fps Face & Procedural Sound**: 18 idle expressions, 19 interactive 60fps vector props (`FaceVectorPropsRenderer` + `GAZE_TRACK`), model-invented expressions & embodied shows (`CustomExpressionRegistry` / `CustomEmbodiedShow`), and 24kHz procedural micro-sounds (`ArthurSoundSynthesizer`).
+- **Memory, Drives & Perception**: Working memory, 2-gram recall, continuous drives, `SemanticObjectMap`, `AmbientEnvSensorMonitor`, MiDaS depth, and EfficientDet-Lite0 detection.
+- **Safety Core (`:core`, 2,228 Unit Tests Passing)**: `SafetyGate`, `SafetyValidator`, `MotionHandoff` (dead-man anti-restart), `CountGoalDriver`/`CountGoalTask` (250ms lease watchdog), and `AutonomousLoop`.
 
-- Always validate changes in `SOFTWARE_SIM` first, test on a raised bench before putting wheels on the floor, and verify `STOP` and release-to-stop behavior on your hardware.
-- This project is provided **"AS IS"** without warranty of any kind under GNU GPL-3.0; you assume full responsibility for safe physical operation.
-- For safety-bypass bugs or security vulnerabilities, please follow [`SECURITY.md`](SECURITY.md) instead of opening a public issue.
+| Directory / Module | Purpose |
+| :--- | :--- |
+| `firmware/` | ESP32-S3 firmware (`motor-bench`), GPIO `Config.h`, BLE/Wi-Fi W1 protocol, and C++ host safety tests |
+| `core/` | Pure JVM/Kotlin safety gates, dual-link handoff, motion control, sensor fusion & 2,228 unit tests |
+| `app/` | De-personalized Arthur Android app (face/sound engine, vision, BLE/Wi-Fi & gimbal control) |
+| `host/` | Pure-JVM remote host service and configuration router |
+| `.github/workflows/ci.yml` | GitHub Actions CI running `:core:test` on every push/PR |
 
 ---
 
-## License & Contributing
+## Safety Disclaimer & License
 
-- **License**: **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**. Any modified or derivative distribution must also be licensed under GPL-3.0 with copyright and safety notices preserved.
-- **Contributing**: PRs and issues are welcome — please check [`CONTRIBUTING.md`](CONTRIBUTING.md) and ensure `./gradlew :core:test` stays green.
+- **Hardware Safety**: Physical Li-ion packs, DC motors, lidar units, and gimbals carry real hazards. Never skip fuses, continuity checks, or wheels-off-ground testing. Provided **"AS IS"** under GPL-3.0 without warranty; you assume all responsibility for physical operation. Report safety/security bugs privately via [`SECURITY.md`](SECURITY.md).
+- **License**: **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**. PRs and issues welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
