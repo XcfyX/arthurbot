@@ -26,14 +26,22 @@ static void handleUsbRpc(char* line) {
     kind="LIDAR";
     if (!fm1828Json(json,sizeof json,encoderBoot))
       snprintf(json,sizeof json,"{\"ok\":false,\"result\":\"LIDAR_PREVIEW_OVERFLOW\"}");
-  } else if(!strcmp(verb,"LIDARSTART") || !strcmp(verb,"LIDARSTOP")) {
-    // Explicit operator-only sensor control, NOT a motion, STOP or ARM path.
+  } else if(!strcmp(verb,"LIDARSTART")) {
+    // Explicit operator-only sensor start, NOT a motion, STOP or ARM path.
     // Each request receives one correlated U1 response; the motor controller
     // is never touched and a rejected build/runtime request is visible.
-    const bool start = !strcmp(verb,"LIDARSTART");
-    kind=start?"LIDARSTART":"LIDARSTOP";
+    kind="LIDARSTART";
     const char* result="LIDAR_UNAVAILABLE";
-    const bool ok=start?fm1828RequestStart(result):fm1828RequestStop(result);
+    const bool ok=fm1828RequestStart(result);
+    snprintf(json,sizeof json,
+      "{\"ok\":%s,\"boot\":%lu,\"result\":\"%s\"}",
+      ok?"true":"false",(unsigned long)encoderBoot,result);
+  } else if(!strcmp(verb,"LIDARSTOP")) {
+    // Retired by hardware redline: FM1828 has always-on 5V power and
+    // stoplds$ latches it until physical power-cycle. Refuse without touching UART1.
+    kind="LIDARSTOP";
+    const char* result="LIDAR_STOP_RETIRED_5V_ALWAYS_ON";
+    const bool ok=fm1828RequestStop(result);
     snprintf(json,sizeof json,
       "{\"ok\":%s,\"boot\":%lu,\"result\":\"%s\"}",
       ok?"true":"false",(unsigned long)encoderBoot,result);

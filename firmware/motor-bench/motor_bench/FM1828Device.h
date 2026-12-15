@@ -226,23 +226,13 @@ static bool fm1828RequestRestart(const char*& reason) {
 #endif
 }
 
-// Do not couple laser runtime operation to the motor STOP.
-// Some FM1828 revisions only restart after cycling their 5V rail.
+// Retired by hardware redline: FM1828 is powered by an always-on 5V rail with no
+// software power switch, and sending `stoplds$` permanently latches the module until physical
+// power-cycle. Refuse any stop request so no USB/HTTP/BLE path can ever transmit `stoplds$`.
 static bool fm1828RequestStop(const char*& reason) {
 #if MIBOT_FM1828_ENABLED
-  if (!fm1828PortReady) { reason = "LIDAR_UART_UNAVAILABLE"; return false; }
-  if (!fm1828StartRequested) { reason = "LIDAR_ALREADY_STOPPED"; return true; }
-  Serial1.print("stoplds$");
-  fm1828StartRequested = false;
-  fm1828StartSent = false;
-  fm1828StopRequiresPowerCycle = true;
-  fm1828Preview = fm1828::Preview{};
-  fm1828BoundOrigin = 0;
-  // Stop resets evidence only. The mount is persisted installation geometry, not sensor runtime
-  // state, and a stop must not cost the operator another USB calibration round.
-  fm1828LocalMapReset(0);
-  reason = "LIDAR_STOP_SENT_POWER_CYCLE_TO_RESTART";
-  return true;
+  reason = "LIDAR_STOP_RETIRED_5V_ALWAYS_ON";
+  return false;
 #else
   reason = "LIDAR_DISABLED_AT_BUILD";
   return false;
