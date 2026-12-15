@@ -83,7 +83,11 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
     private val replanner = AStarLocalReplanner(planner)
     private val frontier = FrontierExplorer()
     private val homePlanner = ReturnHomePlanner(planner)
-    private val relocalizer = LidarRelocalizer()
+    private val relocalizer = LidarRelocalizer(
+        mount = config.lidarMount,
+        deskewEnabled = config.deskewEnabled,
+        filterFlyingPixels = config.filterFlyingPixels,
+    )
 
     private var revision = 0L
     private var poseFromMap = false
@@ -778,6 +782,7 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
      * because relocalization will re-bind `map <- odom`.
      */
     fun loadSavedMapForRelocalization(loaded: LoadedMap, atMs: Long = 0L) = synchronized(lock) {
+        loaded.grid.enableDynamicOverlay()
         mapper = newMapper(loaded.pose, initialGrid = loaded.grid)
         poseFromMap = true
         relocalized = false
@@ -887,12 +892,21 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
             // Until Q1 this constructor argument was not passed at all, so every
             // sweep was drawn at the raw firmware pose (IdentityScanMatcher).
             scanMatcher = if (config.scanMatchingEnabled) {
-                GaussNewtonScanMatcher(config.gaussNewtonLimits)
+                GaussNewtonScanMatcher(
+                    config = config.gaussNewtonLimits,
+                    mount = config.lidarMount,
+                    deskewEnabled = config.deskewEnabled,
+                    filterFlyingPixels = config.filterFlyingPixels,
+                )
             } else {
                 IdentityScanMatcher
             },
             gateLimits = config.sweepGateLimits,
             poseCorrectionEnabled = config.scanMatchingEnabled,
+            lidarMount = config.lidarMount,
+            deskewEnabled = config.deskewEnabled,
+            filterFlyingPixels = config.filterFlyingPixels,
+            maxStationarySweepsAtAnchor = config.maxStationarySweepsAtAnchor,
         )
     }
 
