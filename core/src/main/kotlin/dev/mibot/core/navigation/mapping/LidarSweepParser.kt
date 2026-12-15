@@ -84,6 +84,7 @@ object LidarSweepParser {
             sectorDtMs = parseSectorDt(root),
             pairedPose = if (pairedUsable) paired.pose else null,
             pairedPoseOriginId = if (pairedUsable) paired.originId else null,
+            pairedPoseLinearMps = if (pairedUsable) paired.linearMps else null,
             pairedPoseAngularDps = if (pairedUsable) paired.angularDps else null,
         )
     }
@@ -92,6 +93,7 @@ object LidarSweepParser {
         val rev: Long,
         val pose: Pose2D,
         val originId: Long?,
+        val linearMps: Double?,
         val angularDps: Double?,
     )
 
@@ -114,11 +116,13 @@ object LidarSweepParser {
         val frame = if (obj.has("frame") && !obj.isNull("frame")) obj.optString("frame") else null
         if (frame != null && frame != "ODOM_LOCAL_RESET") return null
         val originId = if (obj.has("originId") && !obj.isNull("originId")) obj.optLong("originId") else null
+        val linearMps = obj.optDouble("linearMmS", Double.NaN).takeIf { it.isFinite() }?.div(1000.0)
         val angular = obj.optDouble("angularDps", Double.NaN).takeIf { it.isFinite() }
         return PairedPose(
             rev = rev,
             pose = Pose2D(xMm / 1000.0, yMm / 1000.0, Math.toRadians(headingDeg)),
             originId = originId,
+            linearMps = linearMps,
             angularDps = angular,
         )
     }

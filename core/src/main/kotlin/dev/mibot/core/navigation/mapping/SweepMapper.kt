@@ -50,9 +50,19 @@ class SweepMapper(
      * [mappingPose] differ from the firmware pose, which callers must expect.
      */
     val poseCorrectionEnabled: Boolean = false,
+    val lidarMount: LidarMountExtrinsics = LidarMountExtrinsics.IDENTITY,
+    val deskewEnabled: Boolean = true,
+    val filterFlyingPixels: Boolean = false,
+    /**
+     * When > 0, caps redundant map writes while parked at the same pose
+     * (within 1.5 cm / 1.5 deg), preventing log-odds saturation from jitter.
+     */
+    val maxStationarySweepsAtAnchor: Int = 0,
 ) {
     private var gateState = SweepGateState()
     private var poseAtMs: Long? = null
+    private var anchorPose: Pose2D? = null
+    private var stationarySweepsAtAnchor: Int = 0
 
     /**
      * `map <- odom` residual accumulated from accepted scan matches. Null means
@@ -185,7 +195,21 @@ class SweepMapper(
 
         val refinement = scanMatcher.refine(prior, sweep, grid, matchLimits)
         val mappingPoseUsed = refinement?.pose ?: prior
-        val stats = grid.integrateRangeSweep(mappingPoseUsed, sweep.rangesM)
+        val skipStationaryWrite = shouldSkipStationaryWrite(mappingPoseUsed)
+        val stats = if (skipStationaryWrite) {
+            MapUpdateStats()
+        } else if (lidarMount.isIdentity && !deskewEnabled && !filterFlyingPixels) {
+            grid.integrateRangeSweep(mappingPoseUsed, sweep.rangesM)
+        } else {
+            val beams = LidarSweepProcessor.extractBeams(
+                sweep = sweep,
+                maxRangeM = grid.maxRangeM,
+                mount = lidarMount,
+                deskewEnabled = deskewEnabled,
+                filterFlyingPixels = filterFlyingPixels,
+            )
+            grid.integrateBeams(mappingPoseUsed, beams)
+        }
         if (refinement != null && refinement.accepted) {
             adoptMatch(mappingPoseUsed, raw)
         }
@@ -317,6 +341,24 @@ class SweepMapper(
         trailBuffer.clear()
         lastFusedPose = null
         lastFusedAtMs = null
+        anchorPose = null
+        stationarySweepsAtAnchor = 0
+    }
+
+    private fun shouldSkipStationaryWrite(pose: Pose2D): Boolean {
+        if (maxStationarySweepsAtAnchor <= 0) return false
+        val anchor = anchorPose
+        val sameAnchor = anchor != null &&
+            PoseMath.distance(anchor, pose) < STATIONARY_ANCHOR_DIST_M &&
+            abs(PoseMath.angleDelta(anchor.yawRad, pose.yawRad)) < STATIONARY_ANCHOR_YAW_RAD
+        if (sameAnchor) {
+            if (stationarySweepsAtAnchor >= maxStationarySweepsAtAnchor) return true
+            stationarySweepsAtAnchor++
+        } else {
+            anchorPose = pose
+            stationarySweepsAtAnchor = 1
+        }
+        return false
     }
 
     private fun applyEpochChange(sweep: LidarSweep): Boolean {
@@ -360,5 +402,7 @@ class SweepMapper(
         private const val TRAIL_MIN_STEP_M = 0.03
         private val TRAIL_MIN_YAW_RAD = Math.toRadians(6.0)
         private const val MAX_TRAIL_POINTS = 2000
+        private const val STATIONARY_ANCHOR_DIST_M = 0.015
+        private val STATIONARY_ANCHOR_YAW_RAD = Math.toRadians(1.5)
     }
 }

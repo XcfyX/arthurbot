@@ -59,6 +59,20 @@ class OccupancyGrid(
     }
 
     private val logOdds = FloatArray(width * height)
+    private val cellStamp = IntArray(width * height)
+    private val cellHitStamp = IntArray(width * height)
+    private var currentStamp = 0
+
+    // Dual-layer dynamic overlay for saved maps (e.g. a saved static room base map):
+    // staticBase stays immutable while dynamicLogOdds captures live scene changes with decay.
+    private var staticBase: ByteArray? = null
+    private var dynamicLogOdds: FloatArray? = null
+
+    /** Monotonically incremented on every grid mutation; lets relocalizers cache likelihood fields. */
+    var mutationVersion: Long = 0L
+        private set
+
+    val isDynamicOverlayEnabled: Boolean get() = staticBase != null
 
     val cellCount: Int get() = width * height
 
@@ -84,17 +98,48 @@ class OccupancyGrid(
     fun cellCenterWorld(cellX: Int, cellY: Int): Pair<Double, Double> =
         Pair(originXM + (cellX + 0.5) * resolutionM, originYM + (cellY + 0.5) * resolutionM)
 
-    fun logOddsAt(cellX: Int, cellY: Int): Float = logOdds[cellY * width + cellX]
+    fun logOddsAt(cellX: Int, cellY: Int): Float {
+        val index = cellY * width + cellX
+        val base = staticBase ?: return logOdds[index]
+        val dyn = dynamicLogOdds ?: return logOdds[index]
+        val baseVal = when (base[index].toInt()) {
+            OCCUPIED_BYTE -> STATIC_BASE_OCCUPIED_LOG_ODDS
+            FREE_BYTE -> STATIC_BASE_FREE_LOG_ODDS
+            else -> 0f
+        }
+        return (baseVal + dyn[index]).coerceIn(minLogOdds, maxLogOdds)
+    }
 
     fun stateAt(cellX: Int, cellY: Int): GridCellState {
         if (!inBounds(cellX, cellY)) return GridCellState.UNKNOWN
-        val value = logOdds[cellY * width + cellX]
+        val value = logOddsAt(cellX, cellY)
         return when {
             value >= occupiedThreshold -> GridCellState.OCCUPIED
             value <= freeThreshold -> GridCellState.FREE
             else -> GridCellState.UNKNOWN
         }
     }
+
+    /**
+     * Locks the current grid as an immutable static base layer (e.g. after loading a
+     * saved static map) and routes subsequent sweep writes into a bounded, decaying
+     * dynamic overlay so transient clutter or minor pose jitter cannot erode permanent
+     * walls while real scene changes (moved chairs, opened doors) still show up.
+     */
+    fun enableDynamicOverlay() {
+        staticBase = exportInt8()
+        dynamicLogOdds = FloatArray(cellCount)
+        mutationVersion++
+    }
+
+    /** Clears all dynamic overlay evidence while preserving the static base map. */
+    fun clearDynamicOverlay() {
+        dynamicLogOdds?.fill(0f)
+        mutationVersion++
+    }
+
+    /** Returns the pristine static base int8 map if dynamic overlay is active, or current export. */
+    fun exportStaticBaseInt8(): ByteArray = staticBase?.copyOf() ?: exportInt8()
 
     /** Same three states as the persistent int8 encoding. */
     fun encodedValueAt(cellX: Int, cellY: Int): Int = when (stateAt(cellX, cellY)) {
@@ -120,60 +165,183 @@ class OccupancyGrid(
     ): MapUpdateStats {
         if (rangesM == null || !pose.isFinite) return MapUpdateStats()
         val start = worldToCell(pose.xM, pose.yM) ?: return MapUpdateStats()
+        val stamp = nextStamp()
+        val fullStep = resolutionM * 0.5
+        val hitIndices = ArrayList<Int>(rangesM.size)
+        val freeIndices = ArrayList<Int>(rangesM.size * 12)
         var rays = 0
         var outOfBounds = 0
-        var freeCells = 0
-        var occupiedCells = 0
 
-        val fullStep = resolutionM * 0.5
         for (bin in rangesM.indices) {
             val range = rangesM[bin]
             if (!range.isFinite() || range <= 0.0) continue
+            val bearing = bearingRad(bin)
+            if (!bearing.isFinite()) continue
             rays++
             val truncated = range > maxRangeM
             val castRange = if (truncated) maxRangeM else range
-            val bearing = bearingRad(bin)
-            if (!bearing.isFinite()) continue
             val worldAngle = pose.yawRad + bearing
             val dirX = cos(worldAngle)
             val dirY = sin(worldAngle)
 
-            val cells = ArrayList<GridCell>(min(512, (castRange / fullStep).toInt() + 2))
             var previous = start
             var distance = fullStep
             var leftGrid = false
+            val rayCells = ArrayList<GridCell>(min(512, (castRange / fullStep).toInt() + 2))
             while (distance <= castRange + 1e-9) {
                 val cell = worldToCellUnbounded(
                     pose.xM + dirX * distance,
                     pose.yM + dirY * distance,
                 )
-                if (cell == null) { leftGrid = true; break }
-                if (!inBounds(cell.x, cell.y)) { leftGrid = true; break }
+                if (cell == null || !inBounds(cell.x, cell.y)) { leftGrid = true; break }
                 if (cell != previous) {
-                    cells.add(cell)
+                    rayCells.add(cell)
                     previous = cell
                 }
                 distance += fullStep
             }
-            if (cells.isEmpty()) {
-                // Endpoint collapsed onto the robot cell: no evidence either way.
+            if (rayCells.isEmpty()) {
                 if (leftGrid) outOfBounds++
                 continue
             }
             if (leftGrid) outOfBounds++
-            val lastIndex = cells.lastIndex
-            // The last cell is a hit only when the ray reached a real echo
-            // inside the grid and this sample was not truncated at max range.
-            val hitIndex = if (!leftGrid && !truncated) lastIndex else cells.size
-            for (i in 0 until cells.size) {
-                val cell = cells[i]
-                val delta = if (i == hitIndex) hitLogOdds else missLogOdds
-                val index = cell.y * width + cell.x
-                val next = (logOdds[index] + delta).coerceIn(minLogOdds, maxLogOdds)
-                logOdds[index] = next
-                if (i == hitIndex) occupiedCells++ else freeCells++
+            val hitIndex = if (!leftGrid && !truncated) rayCells.lastIndex else rayCells.size
+            for (i in 0 until rayCells.size) {
+                val cell = rayCells[i]
+                val idx = cell.y * width + cell.x
+                if (i == hitIndex) {
+                    if (cellHitStamp[idx] != stamp) {
+                        cellHitStamp[idx] = stamp
+                        cellStamp[idx] = stamp
+                        hitIndices.add(idx)
+                    }
+                } else if (cellStamp[idx] != stamp) {
+                    cellStamp[idx] = stamp
+                    freeIndices.add(idx)
+                }
             }
         }
+        return commitSweepUpdates(stamp, rays, outOfBounds, freeIndices, hitIndices)
+    }
+
+    /**
+     * Integrates pre-processed chassis-frame beams (with [LidarMountExtrinsics]
+     * and optional intra-sweep motion deskew applied), with per-sweep cell
+     * deduplication where HIT takes precedence over MISS.
+     */
+    fun integrateBeams(
+        pose: Pose2D,
+        beams: List<DeskewedBeam>,
+    ): MapUpdateStats {
+        if (beams.isEmpty() || !pose.isFinite) return MapUpdateStats()
+        if (worldToCell(pose.xM, pose.yM) == null) return MapUpdateStats()
+        val stamp = nextStamp()
+        val fullStep = resolutionM * 0.5
+        val hitIndices = ArrayList<Int>(beams.size)
+        val freeIndices = ArrayList<Int>(beams.size * 12)
+        var rays = 0
+        var outOfBounds = 0
+
+        for (beam in beams) {
+            val (ox, oy) = PoseMath.robotToWorld(pose, beam.originRobotX, beam.originRobotY)
+            val (ex, ey) = PoseMath.robotToWorld(pose, beam.endpointRobotX, beam.endpointRobotY)
+            val start = worldToCell(ox, oy) ?: continue
+            val dx = ex - ox
+            val dy = ey - oy
+            val castRange = kotlin.math.hypot(dx, dy)
+            if (!castRange.isFinite() || castRange <= 1e-6) continue
+            rays++
+            val dirX = dx / castRange
+            val dirY = dy / castRange
+
+            var previous = start
+            var distance = fullStep
+            var leftGrid = false
+            val rayCells = ArrayList<GridCell>(min(512, (castRange / fullStep).toInt() + 2))
+            while (distance <= castRange + 1e-9) {
+                val cell = worldToCellUnbounded(ox + dirX * distance, oy + dirY * distance)
+                if (cell == null || !inBounds(cell.x, cell.y)) { leftGrid = true; break }
+                if (cell != previous) {
+                    rayCells.add(cell)
+                    previous = cell
+                }
+                distance += fullStep
+            }
+            if (rayCells.isEmpty()) {
+                if (leftGrid) outOfBounds++
+                continue
+            }
+            if (leftGrid) outOfBounds++
+            val hitIndex = if (!leftGrid && !beam.truncated) rayCells.lastIndex else rayCells.size
+            for (i in 0 until rayCells.size) {
+                val cell = rayCells[i]
+                val idx = cell.y * width + cell.x
+                if (i == hitIndex) {
+                    if (cellHitStamp[idx] != stamp) {
+                        cellHitStamp[idx] = stamp
+                        cellStamp[idx] = stamp
+                        hitIndices.add(idx)
+                    }
+                } else if (cellStamp[idx] != stamp) {
+                    cellStamp[idx] = stamp
+                    freeIndices.add(idx)
+                }
+            }
+        }
+        return commitSweepUpdates(stamp, rays, outOfBounds, freeIndices, hitIndices)
+    }
+
+    private fun nextStamp(): Int {
+        currentStamp++
+        if (currentStamp == Int.MAX_VALUE) {
+            cellStamp.fill(0)
+            cellHitStamp.fill(0)
+            currentStamp = 1
+        }
+        return currentStamp
+    }
+
+    private fun commitSweepUpdates(
+        stamp: Int,
+        rays: Int,
+        outOfBounds: Int,
+        freeIndices: ArrayList<Int>,
+        hitIndices: ArrayList<Int>,
+    ): MapUpdateStats {
+        var freeCells = 0
+        var occupiedCells = 0
+        val dyn = dynamicLogOdds
+        if (dyn != null) {
+            // Gentle exponential decay on dynamic overlay so transient obstacles fade
+            // once no longer observed, while the static base map remains intact.
+            for (i in dyn.indices) {
+                val v = dyn[i]
+                if (v != 0f) {
+                    val decayed = v * DYNAMIC_DECAY_PER_SWEEP
+                    dyn[i] = if (kotlin.math.abs(decayed) < 0.02f) 0f else decayed
+                }
+            }
+            for (idx in freeIndices) {
+                if (cellHitStamp[idx] == stamp) continue
+                dyn[idx] = (dyn[idx] + missLogOdds).coerceIn(DYNAMIC_MIN_LOG_ODDS, DYNAMIC_MAX_LOG_ODDS)
+                freeCells++
+            }
+            for (idx in hitIndices) {
+                dyn[idx] = (dyn[idx] + hitLogOdds).coerceIn(DYNAMIC_MIN_LOG_ODDS, DYNAMIC_MAX_LOG_ODDS)
+                occupiedCells++
+            }
+        } else {
+            for (idx in freeIndices) {
+                if (cellHitStamp[idx] == stamp) continue
+                logOdds[idx] = (logOdds[idx] + missLogOdds).coerceIn(minLogOdds, maxLogOdds)
+                freeCells++
+            }
+            for (idx in hitIndices) {
+                logOdds[idx] = (logOdds[idx] + hitLogOdds).coerceIn(minLogOdds, maxLogOdds)
+                occupiedCells++
+            }
+        }
+        if (freeCells > 0 || occupiedCells > 0) mutationVersion++
         return MapUpdateStats(rays, outOfBounds, freeCells, occupiedCells)
     }
 
@@ -193,18 +361,35 @@ class OccupancyGrid(
      */
     fun markStandingCellFree(cellX: Int, cellY: Int): Boolean {
         if (!inBounds(cellX, cellY)) return false
+        if (logOddsAt(cellX, cellY) >= occupiedThreshold) return false
         val index = cellY * width + cellX
-        if (logOdds[index] >= occupiedThreshold) return false
-        logOdds[index] = (freeThreshold - 0.5f).coerceIn(minLogOdds, maxLogOdds)
+        val dyn = dynamicLogOdds
+        if (dyn != null) {
+            dyn[index] = (freeThreshold - 0.5f).coerceIn(DYNAMIC_MIN_LOG_ODDS, DYNAMIC_MAX_LOG_ODDS)
+        } else {
+            logOdds[index] = (freeThreshold - 0.5f).coerceIn(minLogOdds, maxLogOdds)
+        }
+        mutationVersion++
         return true
     }
 
-    fun reset() { logOdds.fill(0f) }
+    fun reset() {
+        logOdds.fill(0f)
+        staticBase = null
+        dynamicLogOdds = null
+        mutationVersion++
+    }
 
     /** Fraction of all cells that have any evidence, 0.0..1.0. */
     fun observedFraction(): Double {
         var observed = 0
-        for (value in logOdds) if (value != 0f) observed++
+        if (staticBase != null) {
+            for (y in 0 until height) for (x in 0 until width) {
+                if (logOddsAt(x, y) != 0f) observed++
+            }
+        } else {
+            for (value in logOdds) if (value != 0f) observed++
+        }
         return if (cellCount == 0) 0.0 else observed.toDouble() / cellCount
     }
 
@@ -220,6 +405,8 @@ class OccupancyGrid(
     /** Replaces cell log-odds from an MBT-MAP/1 int8 body; same dimensions required. */
     fun importInt8(payload: ByteArray) {
         require(payload.size == cellCount) { "payload must be ${cellCount} bytes, got ${payload.size}" }
+        staticBase = null
+        dynamicLogOdds = null
         for (y in 0 until height) for (x in 0 until width) {
             val byte = payload[y * width + x].toInt()
             val value = when (byte) {
@@ -230,6 +417,7 @@ class OccupancyGrid(
             }
             logOdds[y * width + x] = value
         }
+        mutationVersion++
     }
 
     companion object {
@@ -242,6 +430,16 @@ class OccupancyGrid(
         // evidence accumulates and can flip the cell, which is what log-odds is for.
         const val DEFAULT_OCCUPIED_THRESHOLD = 0.8f
         const val DEFAULT_FREE_THRESHOLD = -0.3f
+
+        // Dual-layer dynamic overlay weights for saved maps:
+        // static walls start at +2.4 (needs >=5 sustained clean misses to temporarily open
+        // in RAM, preventing jitter erosion), while static FREE starts at -1.1 (new clutter
+        // appears in 2-3 hits and decays cleanly when removed).
+        const val STATIC_BASE_OCCUPIED_LOG_ODDS = 2.4f
+        const val STATIC_BASE_FREE_LOG_ODDS = -1.1f
+        const val DYNAMIC_MIN_LOG_ODDS = -3.0f
+        const val DYNAMIC_MAX_LOG_ODDS = 3.0f
+        const val DYNAMIC_DECAY_PER_SWEEP = 0.96f
 
         const val UNKNOWN_BYTE = -1
         const val FREE_BYTE = 0

@@ -59,6 +59,8 @@ data class LidarSweep(
     val pairedPose: Pose2D? = null,
     /** Origin id that [pairedPose] was recorded under, for epoch matching. */
     val pairedPoseOriginId: Long? = null,
+    /** Body linear speed during this revolution, metres per second; null when unreported. */
+    val pairedPoseLinearMps: Double? = null,
     /** Body angular rate during this revolution, degrees per second; null when unreported. */
     val pairedPoseAngularDps: Double? = null,
 ) {
@@ -99,6 +101,7 @@ data class LidarSweep(
             rejectedPoints == other.rejectedPoints && rangesM.contentEquals(other.rangesM) &&
             sweepStartAtMs == other.sweepStartAtMs && sectorDtMs == other.sectorDtMs &&
             pairedPose == other.pairedPose && pairedPoseOriginId == other.pairedPoseOriginId &&
+            pairedPoseLinearMps == other.pairedPoseLinearMps &&
             pairedPoseAngularDps == other.pairedPoseAngularDps
     }
 
@@ -121,6 +124,7 @@ data class LidarSweep(
         result = 31 * result + (sectorDtMs?.hashCode() ?: 0)
         result = 31 * result + (pairedPose?.hashCode() ?: 0)
         result = 31 * result + (pairedPoseOriginId?.hashCode() ?: 0)
+        result = 31 * result + (pairedPoseLinearMps?.hashCode() ?: 0)
         result = 31 * result + (pairedPoseAngularDps?.hashCode() ?: 0)
         return result
     }

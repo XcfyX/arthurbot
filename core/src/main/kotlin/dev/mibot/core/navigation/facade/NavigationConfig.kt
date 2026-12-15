@@ -2,6 +2,7 @@ package dev.mibot.core.navigation.facade
 
 import dev.mibot.core.navigation.mapping.DeadReckoningOdometry
 import dev.mibot.core.navigation.mapping.GaussNewtonLimits
+import dev.mibot.core.navigation.mapping.LidarMountExtrinsics
 import dev.mibot.core.navigation.mapping.Pose2D
 import dev.mibot.core.navigation.mapping.SweepGateLimits
 import dev.mibot.core.navigation.planning.BlockageLimits
@@ -67,6 +68,17 @@ data class NavigationConfig(
     val scanMatchingEnabled: Boolean = false,
     /** Tuning for the matcher; only read when [scanMatchingEnabled] is true. */
     val gaussNewtonLimits: GaussNewtonLimits = GaussNewtonLimits(),
+    /** LiDAR mounting extrinsics relative to chassis base_link. Defaults to IDENTITY for unit-test compatibility. */
+    val lidarMount: LidarMountExtrinsics = LidarMountExtrinsics.IDENTITY,
+    /** Compensate intra-sweep rotational/translational distortion using per-sector timestamps and paired velocity. */
+    val deskewEnabled: Boolean = true,
+    /** Reject isolated single-sector flying-pixel range jumps before scan matching and map integration. */
+    val filterFlyingPixels: Boolean = false,
+    /**
+     * Cap on stationary sweeps written at the same anchor pose (within 1.5 cm / 1.5 deg) to prevent
+     * log-odds over-saturation during dwells. 0 disables the cap.
+     */
+    val maxStationarySweepsAtAnchor: Int = 0,
     /**
      * Full-sweep frames arriving closer together than this are dropped before
      * parsing. 0 disables throttling; the compact telemetry summary is never
@@ -83,6 +95,7 @@ data class NavigationConfig(
             "resolution must be within 0.02..1.0 m"
         }
         require(minFrameIntervalMs >= 0L) { "minFrameIntervalMs must be >= 0" }
+        require(maxStationarySweepsAtAnchor >= 0) { "maxStationarySweepsAtAnchor must be >= 0" }
     }
 
     val effectiveOriginXM: Double

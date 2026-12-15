@@ -70,6 +70,9 @@ data class GaussNewtonLimits(
  */
 class GaussNewtonScanMatcher(
     private val config: GaussNewtonLimits = GaussNewtonLimits(),
+    private val mount: LidarMountExtrinsics = LidarMountExtrinsics.IDENTITY,
+    private val deskewEnabled: Boolean = true,
+    private val filterFlyingPixels: Boolean = false,
 ) : ScanMatcher {
 
     /** Reused coarse buffer, reallocated only when the grid shape changes. */
@@ -87,8 +90,20 @@ class GaussNewtonScanMatcher(
         if (!sweep.hasRanges || sweep.validBins < minBins || !prior.isFinite) {
             return PoseRefinement(prior, 0.0, 0.0, accepted = false)
         }
+        val beams = LidarSweepProcessor.extractBeams(
+            sweep = sweep,
+            maxRangeM = grid.maxRangeM,
+            mount = mount,
+            deskewEnabled = deskewEnabled,
+            filterFlyingPixels = filterFlyingPixels,
+        ).filter { !it.truncated }
+        if (beams.size < minBins) {
+            lastGain = 0.0
+            lastAccepted = false
+            return PoseRefinement(prior, 0.0, 0.0, accepted = false)
+        }
         val native = NativeField(grid, config.evidenceEpsilon)
-        val priorScore = score(prior, sweep, grid, native, grid.resolutionM)
+        val priorScore = score(prior, beams, grid, native, grid.resolutionM)
         if (!priorScore.isFinite()) {
             return PoseRefinement(prior, priorScore, priorScore, accepted = false)
         }
@@ -112,18 +127,18 @@ class GaussNewtonScanMatcher(
             val allowTranslation = if (coarsest) remainingTranslation * COARSE_BUDGET_SHARE
             else remainingTranslation
             val allowYaw = if (coarsest) remainingYaw * COARSE_BUDGET_SHARE else remainingYaw
-            val step = descend(current, sweep, grid, field, resolution, allowTranslation, allowYaw)
+            val step = descend(current, beams, grid, field, resolution, allowTranslation, allowYaw)
             // Judge every level on the native grid, not on its own pooled field: a coarse
             // level can look better in its own blurred representation while being worse
             // in the real one, and then hand a bad prior to the fine level.
-            val nativeScore = score(step.pose, sweep, grid, native, grid.resolutionM)
+            val nativeScore = score(step.pose, beams, grid, native, grid.resolutionM)
             if (!nativeScore.isFinite() || nativeScore <= bestScore) continue
             current = step.pose
             bestScore = nativeScore
             remainingTranslation = (remainingTranslation - step.spentTranslation).coerceAtLeast(0.0)
             remainingYaw = (remainingYaw - step.spentYaw).coerceAtLeast(0.0)
         }
-        val finalScore = score(current, sweep, grid, native, grid.resolutionM)
+        val finalScore = score(current, beams, grid, native, grid.resolutionM)
         val gain = finalScore - priorScore
         val ratio = if (priorScore > 0.0) gain / priorScore else 0.0
         val accepted = finalScore.isFinite() && gain >= config.minAcceptGain && ratio >= config.minAcceptRatio
@@ -138,14 +153,14 @@ class GaussNewtonScanMatcher(
     /** One pyramid level's descent, spending at most the budget passed in. */
     private fun descend(
         start: Pose2D,
-        sweep: LidarSweep,
+        beams: List<DeskewedBeam>,
         grid: OccupancyGrid,
         field: ProbabilityField,
         resolution: Double,
         budgetTranslation: Double,
         budgetYaw: Double,
     ): LevelStep {
-        val ranges = sweep.rangesM ?: return LevelStep(start, 0.0, 0.0)
+        if (beams.isEmpty()) return LevelStep(start, 0.0, 0.0)
         var pose = start
         var spentTranslation = 0.0
         var spentYaw = 0.0
@@ -156,20 +171,17 @@ class GaussNewtonScanMatcher(
             val h = DoubleArray(9)
             val b = DoubleArray(3)
             var scored = 0
-            for (bin in ranges.indices) {
-                val range = ranges[bin]
-                if (!range.isFinite() || range <= 0.0) continue
-                val bearing = sweep.bearingRad(bin)
-                val px = range * cos(bearing)
-                val py = range * sin(bearing)
+            val c = cos(pose.yawRad)
+            val s = sin(pose.yawRad)
+            for (beam in beams) {
+                val px = beam.endpointRobotX
+                val py = beam.endpointRobotY
                 val (wx, wy) = PoseMath.robotToWorld(pose, px, py)
                 val sample = interpolate(field, grid, wx, wy, resolution) ?: continue
                 scored++
                 val residual = 1.0 - sample.probability
                 if (residual == 0.0) continue
                 // dS/dtheta for S = t + R(theta) p.
-                val c = cos(pose.yawRad)
-                val s = sin(pose.yawRad)
                 val dSdThetaX = -px * s - py * c
                 val dSdThetaY = px * c - py * s
                 val j0 = sample.gradX
@@ -218,8 +230,8 @@ class GaussNewtonScanMatcher(
             // Guard: only a step that strictly lowers the objective is taken. A step
             // that merely ties means the linearisation is exhausted; spending budget
             // on it would eat the clamp without improving the fit.
-            val before = score(pose, sweep, grid, field, resolution)
-            val after = score(candidate, sweep, grid, field, resolution)
+            val before = score(pose, beams, grid, field, resolution)
+            val after = score(candidate, beams, grid, field, resolution)
             if (!after.isFinite() || after <= before) break
             pose = candidate
             spentTranslation += abs(step)
@@ -269,19 +281,16 @@ class GaussNewtonScanMatcher(
      */
     private fun score(
         pose: Pose2D,
-        sweep: LidarSweep,
+        beams: List<DeskewedBeam>,
         grid: OccupancyGrid,
         field: ProbabilityField,
         resolution: Double,
     ): Double {
-        val ranges = sweep.rangesM ?: return Double.NEGATIVE_INFINITY
+        if (beams.isEmpty()) return Double.NEGATIVE_INFINITY
         var total = 0.0
         var scored = 0
-        for (bin in ranges.indices) {
-            val range = ranges[bin]
-            if (!range.isFinite() || range <= 0.0) continue
-            val bearing = sweep.bearingRad(bin)
-            val (wx, wy) = PoseMath.robotToWorld(pose, range * cos(bearing), range * sin(bearing))
+        for (beam in beams) {
+            val (wx, wy) = PoseMath.robotToWorld(pose, beam.endpointRobotX, beam.endpointRobotY)
             val sample = interpolate(field, grid, wx, wy, resolution) ?: continue
             total += sample.probability
             scored++
@@ -298,11 +307,15 @@ class GaussNewtonScanMatcher(
             coarseHeight = h
             coarse = FloatArray(w * h)
         }
-        // Pool log-odds by mean over the stride x stride block. Unknown stays 0, so a
-        // half-known block lands between 0 and the known value instead of posing as free.
+        // Max-preserving wall pooling: a single 5 cm occupied wall cell surrounded by 3
+        // free cells would average out to negative/free under pure mean pooling, erasing
+        // thin walls on the coarse pyramid level. Keep the peak log-odds whenever any cell
+        // in the block has positive occupied evidence; otherwise average known free/unknown.
+        val occThresh = config.evidenceEpsilon.toFloat()
         for (cy in 0 until h) {
             for (cx in 0 until w) {
                 var sum = 0f
+                var maxVal = Float.NEGATIVE_INFINITY
                 var count = 0
                 for (dy in 0 until stride) {
                     val gy = cy * stride + dy
@@ -310,11 +323,17 @@ class GaussNewtonScanMatcher(
                     for (dx in 0 until stride) {
                         val gx = cx * stride + dx
                         if (gx >= grid.width) break
-                        sum += grid.logOddsAt(gx, gy)
+                        val lo = grid.logOddsAt(gx, gy)
+                        sum += lo
+                        if (lo > maxVal) maxVal = lo
                         count++
                     }
                 }
-                coarse[cy * w + cx] = if (count == 0) 0f else sum / count
+                coarse[cy * w + cx] = when {
+                    count == 0 -> 0f
+                    maxVal >= occThresh -> maxVal
+                    else -> sum / count
+                }
             }
         }
         return CoarseField(coarse, w, h, config.evidenceEpsilon)
