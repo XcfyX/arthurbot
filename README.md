@@ -130,7 +130,7 @@
 | **供电红线（关键！）** | 铭牌 **5V / 0.35A**，必须从 5V 降压轨单独取电（预留 ≥1A 启动余量），**严禁接背板 `J15.1` 的 3.3V**！ESP32 与雷达必须共地 |
 | **串口与帧协议** | **3.3V TTL UART，`460800 8N1`**；每帧 62 字节（`FA` 帧头 + 索引 `A0..F9` + 转速 + 16 点距离 mm + 校验和），每圈 **1,440 点（0.25° 分辨率）**，约 4.5–5 Hz |
 | **V1 背板 J15 反接说明** | AETHER-01 V1 丝印标 `J15.3=GPIO12(TX)`、`J15.4=GPIO13(RX)`，但实测 V1 板焊反；固件已默认软件互换为 `RX=GPIO12 / TX=GPIO13`（实测 100% 满帧扫图）。若你重焊或改 V2 板，编译加 `-DMIBOT_FM1828_RX_PIN=13 -DMIBOT_FM1828_TX_PIN=12` 即可 |
-| **启用与扫图命令** | 编译加 `-DMIBOT_FM1828_ENABLED=1` 开启驱动；默认开机不自启，由 App 发送 `$` → 2s 后发 `startlds$` 启动、`stoplds$` 停止（部分样机停机后需断 5V 重上电再启） |
+| **启用与安全停机策略** | 编译加 `-DMIBOT_FM1828_ENABLED=1` 开启驱动；默认开机不自启，由 App 发送 `$` → 2s 后发 `startlds$` 启动。因 5V 常供电雷达收到 `stoplds$` 会锁死至物理断电，固件已正式退役 `LIDARSTOP` / `stoplds$`（统一拒绝并返回 `LIDAR_STOP_RETIRED_5V_ALWAYS_ON`） |
 | **免 USB 几何标定** | 支持通过 `POST /api/lidar/map/config` 写入安装偏移（`forwardMm` / `leftMm` / `yawMilliDeg` / `direction: +1|-1`）并持久化至 NVS，直接驱动局部占据栅格（`FM1828LocalGrid`）、前向障碍物保护（`FM1828ObstacleGuard`）与位姿-扫描同拍融合 |
 
 ---
@@ -193,7 +193,7 @@
 ### 3. 长期记忆、连续驱力与空间感知
 - **记忆与连续性格**：内置工作记忆、中文 2-gram 召回与模糊去重、连续能量/情绪驱力、夜间睡眠记忆整合与用户规则记忆（`UserRule`）。
 - **语义物体地图 & 物品移动侦探**：VLM 看到水杯、快递、耳机等物体会自动标注到 `SemanticObjectMap`，下次发现东西被挪走还能触发 `ObjectMoveEvent` 当一把小侦探。
-- **多模态环境感知**：结合 FM1828 360° 雷达建图/重定位/前向避障、手机环境光与音乐节拍监听（`AmbientEnvSensorMonitor`），以及端侧 MiDaS 深度估计与 EfficientDet-Lite0 目标检测。
+- **2D 激光雷达 SLAM 与多模态感知**：支持 FM1828 外参标定（`LidarMountExtrinsics`）、扫帧内恒速去畸变与飞点过滤、单帧 HIT 优先去重、双层动态障碍物叠加（保护静态底图并自动衰减）、静止驻留上限、薄墙最大值保留高斯-牛顿匹配及多帧联合重定位（详见 [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md)）；配合手机环境光/节拍监听（`AmbientEnvSensorMonitor`）、端侧 MiDaS 深度估计与 EfficientDet-Lite0 目标检测。
 - **多成员识别与隐私隔离框架**：内置端侧轻量声纹（`SpeakerVerifier`）与本地人脸参考照预筛框架，支持区分主人与熟人/访客，并可在代码层对非主人说话人自动屏蔽私人提醒与敏感信息。
 
 ### 4. 2,228 个 JVM 单测守护的确定性安全核心（`:core`）
@@ -209,6 +209,7 @@
 | `core/` | 纯 JVM/Kotlin 核心安全门禁、双链路接管、运动控制、传感器融合与 2,228 个仿真单元测试 |
 | `app/` | Android 客户端（去个性化后的 Arthur 交互框架、60fps 表情与音效、视觉感知、蓝牙/Wi-Fi 与云台控制） |
 | `host/` | 纯 JVM 远程宿主机服务与配置路由模块（零第三方传输依赖） |
+| `docs/` & `CHANGELOG.md` | 架构与技术文档（含 [`SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md)）及 [`CHANGELOG.md`](CHANGELOG.md) 变更记录 |
 
 ---
 
