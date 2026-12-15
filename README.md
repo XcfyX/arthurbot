@@ -209,7 +209,7 @@
 | `core/` | 纯 JVM/Kotlin 核心安全门禁、双链路接管、运动控制、传感器融合与 2,228 个仿真单元测试 |
 | `app/` | Android 客户端（去个性化后的 Arthur 交互框架、60fps 表情与音效、视觉感知、蓝牙/Wi-Fi 与云台控制） |
 | `host/` | 纯 JVM 远程宿主机服务与配置路由模块（零第三方传输依赖） |
-| `docs/` & `CHANGELOG.md` | 架构与技术文档（含 [`SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md)）及 [`CHANGELOG.md`](CHANGELOG.md) 变更记录 |
+| `docs/` & `CHANGELOG.md` | 架构与技术文档（[`SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md)、[`DIAGNOSTICS_AND_OTA.md`](docs/DIAGNOSTICS_AND_OTA.md)）及 [`CHANGELOG.md`](CHANGELOG.md) 变更记录 |
 
 ---
 

@@ -4,7 +4,18 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [Unreleased] - 2026-12-15
 
-### Added
+### Added (Batch 2: Diagnostics Exporter & OTA Hardening)
+- **Sanitized Diagnostics & Event-Log Exporter** (`app/.../diagnostics/RobotDiagnosticsExporter.kt`):
+  - Added pure `RobotDiagnosticsExporter` (`exportLogs` / `exportDiagnostics`) with explicit immutable `DiagnosticsSnapshot` / `EspDiagnostics` inputs.
+  - Enforces strict redaction via `diagnosticText()` (`Redaction.text`) and guarantees no preferences, tokens, session tickets, user utterances, or model replies are exported.
+- **Documentation**:
+  - Added [`docs/DIAGNOSTICS_AND_OTA.md`](docs/DIAGNOSTICS_AND_OTA.md) and synchronized `README.md` / `README_EN.md`.
+
+### Fixed (Batch 2)
+- **Remote OTA HTTP Status Mapping** (`app/.../update/RemoteOtaServer.kt`):
+  - Added `504 -> "Gateway Timeout"` status reason so upstream timeouts report proper HTTP 504 instead of falling back to `500 Internal Server Error`.
+
+### Added (Batch 1: SLAM, Mapping & Firmware Safety)
 - **2D LiDAR Mounting Extrinsics & Motion Deskew** (`core/.../mapping/LidarMountAndDeskew.kt`, `LidarSweep.kt`, `LidarSweepParser.kt`):
   - Added `LidarMountExtrinsics` (`IDENTITY` default for synthetic tests, `MIBOT9_MEASURED` with `forwardM = -0.020, leftM = -0.010` for the reference chassis).
   - Added `LidarSweepProcessor.extractBeams` with constant-velocity intra-sweep motion deskew (using `pairedPoseLinearMps`, `pairedPoseAngularDps`, `sectorDtMs`) and isolated flying-pixel outlier filtering.

@@ -496,6 +496,7 @@ class RemoteOtaServer(
             409 -> "Conflict"
             502 -> "Bad Gateway"
             503 -> "Service Unavailable"
+            504 -> "Gateway Timeout"
             else -> "Internal Server Error"
         }
         val header = "HTTP/1.1 $status $reason\r\n" +
