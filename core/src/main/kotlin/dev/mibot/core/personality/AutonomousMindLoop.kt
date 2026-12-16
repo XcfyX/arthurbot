@@ -147,6 +147,7 @@ class AutonomousMindLoop(
     private val nowMs: () -> Long = { System.currentTimeMillis() },
     private val hourOfDayProvider: () -> Int = { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) },
     private val onPersist: (() -> Unit)? = null,
+    private val ownerVoiceEnrolledProvider: () -> Boolean = { false },
     private val maxContinuousSteps: Int = 8,
 ) {
     private val statusMutable = MutableStateFlow(MindStatusSnapshot())
@@ -809,6 +810,10 @@ class AutonomousMindLoop(
             val hoursSinceInteract = pState.drives.lastUserInteractionMs.takeIf { it > 0L }?.let {
                 ((now - it).coerceAtLeast(0L)) / 3_600_000.0
             }
+            val ownerVoiceEnrolled = runCatching { ownerVoiceEnrolledProvider() }.getOrDefault(false)
+            val isPrivacyRestrictedSpeaker = initialSpeakerIdentity == "other" ||
+                initialSpeakerIdentity.startsWith("roommate:") ||
+                (ownerVoiceEnrolled && initialSpeakerIdentity == "unknown")
 
             val request = AgentTurnRequest(
                 trigger = trigger,
@@ -839,13 +844,14 @@ class AutonomousMindLoop(
                 semanticObjects = semanticObjectMap.activeEntries(now),
                 recentObjectChanges = semanticObjectMap.recentChanges(),
                 activeReminders = personalityStore.activeReminders(now),
-                lastWeighInSummary = if (initialSpeakerIdentity == "other" || initialSpeakerIdentity.startsWith("roommate:")) {
+                lastWeighInSummary = if (isPrivacyRestrictedSpeaker) {
                     null
                 } else {
                     runCatching { lastWeighInProvider() }.getOrNull()
                 },
                 wechatSession = runCatching { wechatSessionProvider() }.getOrDefault(WechatSessionSnapshot()),
                 speakerIdentity = if (stepIndex == 0) initialSpeakerIdentity else "unknown",
+                ownerVoiceEnrolled = ownerVoiceEnrolled,
                 dormSentryActive = dormSentryEnabled,
                 followModeActive = followModeEnabled,
                 inboundWechatImageBase64 = if (stepIndex == 0) initialInboundImageBase64 else null,
@@ -862,22 +868,12 @@ class AutonomousMindLoop(
                 scope.launch { runCatching { onVisualFaceTrack?.invoke() } }
             }
 
-            // 流式首句抢跑 TTS：用户对话且非静默时，边收 SSE 边播报第一句，大幅压缩首字延迟
-            val streamedSentences = mutableListOf<String>()
-            val allowEarlyStreamTts = trigger == MindTriggerKind.USER_MESSAGE && (!quiet || trigger == MindTriggerKind.USER_MESSAGE)
-            val earlyTtsQueue = if (allowEarlyStreamTts) mutableListOf<Job>() else null
-
+            // 严格保持「先想 → 再做 → 再说」：不在模型尚未想完/动作尚未执行前抢跑开口，避免嘴比手快或动作被安全拦住却已报喜
             val (providerUsed, decision, err) = invokeBrainWithFailover(
                 request = request,
                 networkAvailable = world.phone.networkAvailable,
-                onSpeechSentence = if (allowEarlyStreamTts) { sentence ->
-                    synchronized(streamedSentences) { streamedSentences += sentence }
-                    earlyTtsQueue?.add(
-                        scope.launch { runCatching { actuator.speak(sentence, whisper = quiet) } },
-                    )
-                } else null,
+                onSpeechSentence = null,
             )
-            earlyTtsQueue?.forEach { runCatching { it.join() } }
 
             // 1. 先应用记忆/自扩展（确保刚发明的新表情立即注册可渲染），再应用表情与非语言萌音效
             applyEvolutionAndExtensions(decision, now)
@@ -983,27 +979,7 @@ class AutonomousMindLoop(
                 }
             }
 
-            // 3. 真正开口说话 + 语音-云台同步微动作编排（若流式已抢跑播完则不重复播报）
-            if (!decision.speech.isNullOrBlank() && (!quiet || trigger == MindTriggerKind.USER_MESSAGE)) {
-                recordDialogue("assistant", decision.speech)
-                if (trigger != MindTriggerKind.USER_MESSAGE) {
-                    lastProactiveActionAtMs = now
-                }
-                runCatching { onSpokenCallback?.invoke() }
-                runCatching { onSpeechTextCallback?.invoke(decision.speech) }
-                // 具身同步微动作：仅在与人直接聊天且本步无显式动作时叠加情绪微动作，避免与主动作抢云台
-                if (trigger == MindTriggerKind.USER_MESSAGE && assessment.allowAutonomousGimbal && !effectiveQuiet &&
-                    !decision.continueAfterActions && decision.actions.isEmpty()
-                ) {
-                    launchLiveBodyVoiceChoreography(exprToShow)
-                }
-                val alreadySpoken = synchronized(streamedSentences) { streamedSentences.isNotEmpty() }
-                if (!alreadySpoken) {
-                    runCatching { actuator.speak(decision.speech, whisper = quiet) }
-                }
-            }
-
-            // 4. 执行本步动作（物理底线过滤；Goto/Explore 带着视觉低矮障碍物图层自动绕行）
+            // 3. 先执行本步动作（严格「先想 → 再做 → 再说」；物理底线过滤 + 视觉低矮障碍物图层自动绕行）
             val reports = executeFilteredActions(
                 actions = decision.actions,
                 assessment = assessment,
@@ -1014,7 +990,7 @@ class AutonomousMindLoop(
                 now = now,
             )
 
-            // 4.5 记录跨轮短期工作记忆与内驱力动作反馈
+            // 3.5 记录跨轮短期工作记忆与内驱力动作反馈
             val actionSummary = reports.joinToString("; ") { "${it.actionSummary}:${if (it.success) "ok" else "fail"}" }
                 .takeIf { it.isNotBlank() }
             personalityStore.recordWorkingMemory(
@@ -1030,6 +1006,23 @@ class AutonomousMindLoop(
                     it is AgentAction.GotoPoint || it is AgentAction.ExploreRoom || it is AgentAction.MoveCm
                 }
                 personalityStore.noteActionOutcome(success = anyOk, isExploration = isExp, nowMs = now)
+            }
+
+            // 4. 动作完成后再开口说话 + 语音-云台同步微动作编排（纯聊天无动作时立刻开口，不额外延迟）
+            if (!decision.speech.isNullOrBlank() && (!quiet || trigger == MindTriggerKind.USER_MESSAGE)) {
+                recordDialogue("assistant", decision.speech)
+                if (trigger != MindTriggerKind.USER_MESSAGE) {
+                    lastProactiveActionAtMs = now
+                }
+                runCatching { onSpokenCallback?.invoke() }
+                runCatching { onSpeechTextCallback?.invoke(decision.speech) }
+                // 具身同步微动作：仅在与人直接聊天且本步无显式动作时叠加情绪微动作，避免与主动作抢云台
+                if (trigger == MindTriggerKind.USER_MESSAGE && assessment.allowAutonomousGimbal && !effectiveQuiet &&
+                    !decision.continueAfterActions && decision.actions.isEmpty()
+                ) {
+                    launchLiveBodyVoiceChoreography(exprToShow)
+                }
+                runCatching { actuator.speak(decision.speech, whisper = quiet) }
             }
             runCatching { onPersist?.invoke() }
 
@@ -1344,18 +1337,42 @@ class AutonomousMindLoop(
             if (action is AgentAction.SetDormSentry) {
                 dormSentryEnabled = action.enabled
                 sentryBaselineFrontMm = null
-                if (action.enabled && !action.landmarkName.isNullOrBlank() && assessment.allowAutonomousWheelMotion) {
-                    runCatching { actuator.executeAction(AgentAction.GotoLandmark(action.landmarkName, MotionSpeed.NORMAL)) }
+                var moveNote = ""
+                if (action.enabled && !action.landmarkName.isNullOrBlank()) {
+                    val gotoAct = AgentAction.GotoLandmark(action.landmarkName, MotionSpeed.NORMAL)
+                    val moveBlocked = safetyBlockReason(gotoAct, assessment, world, chassis, userInitiated, quiet, now)
+                    if (moveBlocked == null) {
+                        runCatching { actuator.executeAction(gotoAct) }
+                    } else {
+                        moveNote = "（原地布防，$moveBlocked）"
+                    }
                 }
                 reports += ActionExecutionReport(
                     "set_dorm_sentry(${action.enabled})",
                     true,
-                    if (action.enabled) "宿舍看门哨兵模式已布防" else "宿舍看门哨兵模式已撤防",
+                    if (action.enabled) "看门哨兵模式已布防$moveNote" else "看门哨兵模式已撤防",
                 )
                 continue
             }
             if (action is AgentAction.SetFollowMode) {
-                if (action.enabled) startFollowMode() else stopFollowMode()
+                if (action.enabled) {
+                    val followBlocked = safetyBlockReason(
+                        AgentAction.MoveCm(0.0, MotionSpeed.SLOW),
+                        assessment,
+                        world,
+                        chassis,
+                        userInitiated,
+                        quiet,
+                        now,
+                    )
+                    if (followBlocked != null) {
+                        reports += ActionExecutionReport("set_follow_mode(true)", false, followBlocked)
+                        continue
+                    }
+                    startFollowMode()
+                } else {
+                    stopFollowMode()
+                }
                 reports += ActionExecutionReport(
                     "set_follow_mode(${action.enabled})",
                     true,
@@ -1364,6 +1381,19 @@ class AutonomousMindLoop(
                 continue
             }
             if (action is AgentAction.RunDormPatrol) {
+                val patrolBlocked = safetyBlockReason(
+                    AgentAction.ExploreRoom,
+                    assessment,
+                    world,
+                    chassis,
+                    userInitiated,
+                    quiet,
+                    now,
+                )
+                if (patrolBlocked != null) {
+                    reports += ActionExecutionReport("run_dorm_patrol", false, patrolBlocked)
+                    continue
+                }
                 val fn = onRunDormPatrol
                 reports += if (fn != null) {
                     runCatching { fn.invoke(action.sendWechatReport) }
@@ -1424,11 +1454,29 @@ class AutonomousMindLoop(
             }
             if (action is AgentAction.PerformShow) {
                 val show = skillEngine.findShowById(action.showId)
+                val showAllowWheel = safetyBlockReason(
+                    AgentAction.MoveCm(0.0, MotionSpeed.SLOW),
+                    assessment,
+                    world,
+                    chassis,
+                    userInitiated,
+                    quiet,
+                    now,
+                ) == null
+                val showAllowGimbal = safetyBlockReason(
+                    AgentAction.GimbalYaw(0.0),
+                    assessment,
+                    world,
+                    chassis,
+                    userInitiated,
+                    quiet,
+                    now,
+                ) == null
                 reports += if (show != null) {
                     performEmbodiedShow(
                         show = show,
-                        allowWheel = assessment.allowAutonomousWheelMotion && !quiet,
-                        allowGimbal = assessment.allowAutonomousGimbal && !quiet,
+                        allowWheel = showAllowWheel,
+                        allowGimbal = showAllowGimbal,
                         quiet = quiet,
                         now = now,
                     )
@@ -1457,8 +1505,18 @@ class AutonomousMindLoop(
                 )
                 val curYaw = world.gimbal.yawDeg ?: 0.0
                 val targetYaw = (curYaw + action.yawDeltaDeg).coerceIn(-85.0, 85.0)
-                if (assessment.allowAutonomousGimbal) {
-                    runCatching { actuator.executeAction(AgentAction.GimbalYaw(targetYaw)) }
+                val gimbalAct = AgentAction.GimbalYaw(targetYaw)
+                val gimbalBlocked = safetyBlockReason(
+                    gimbalAct,
+                    assessment,
+                    world,
+                    chassis,
+                    userInitiated,
+                    quiet,
+                    now,
+                )
+                if (gimbalBlocked == null) {
+                    runCatching { actuator.executeAction(gimbalAct) }
                     delay(450L)
                 }
                 val obsRep = runCatching {
@@ -1468,11 +1526,29 @@ class AutonomousMindLoop(
                 continue
             }
             if (action is AgentAction.PerformGesture) {
+                val gestureAllowWheel = safetyBlockReason(
+                    AgentAction.TurnDeg(0.0),
+                    assessment,
+                    world,
+                    chassis,
+                    userInitiated,
+                    quiet,
+                    now,
+                ) == null
+                val gestureAllowGimbal = safetyBlockReason(
+                    AgentAction.GimbalYaw(0.0),
+                    assessment,
+                    world,
+                    chassis,
+                    userInitiated,
+                    quiet,
+                    now,
+                ) == null
                 reports += executeGesture(
                     gesture = action.gesture,
                     targetYawDeg = action.targetYawDeg,
-                    allowWheel = assessment.allowAutonomousWheelMotion && !quiet,
-                    allowGimbal = assessment.allowAutonomousGimbal && !quiet,
+                    allowWheel = gestureAllowWheel,
+                    allowGimbal = gestureAllowGimbal,
                     situation = assessment.situation,
                     quiet = quiet,
                 )

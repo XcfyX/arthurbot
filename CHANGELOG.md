@@ -4,6 +4,19 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [Unreleased] - 2026-12-16
 
+### Changed (Batch 4: Autonomous Mind Think-Act-Speak, Privacy & Safety Hardening)
+- **Strict Think → Act → Speak Loop** (`core/.../personality/AutonomousMindLoop.kt`):
+  - Disabled premature streaming TTS during LLM inference (`onSpeechSentence = null`) and ordered `executeFilteredActions` + working-memory recording strictly before `actuator.speak(...)` so Arthur never announces actions that are blocked by safety gates.
+  - Routed `SetDormSentry`, `SetFollowMode`, `RunDormPatrol`, `PerformShow`, `ActiveReshoot`, and `PerformGesture` through `safetyBlockReason(...)` before wheel or gimbal actuation.
+- **Voiceprint-Gated Privacy & Chassis Low-Battery Gate** (`core/.../personality/AgenticBrainProtocol.kt`, `AutonomousMindLoop.kt`):
+  - Added `ownerVoiceEnrolled` to `AgentTurnRequest` (`ownerVoiceEnrolledProvider` on `AutonomousMindLoop`); when owner voiceprint is enrolled, `"unknown"` speakers are treated as privacy-restricted (`lastWeighInSummary` and `activeReminders` redacted).
+  - Separated `phoneBatteryPercent`/`phoneCharging` from `chassisBatterySocPercent`/`chassisLowBattery` in `buildUserContextJson`, gating `allowAutonomousWheelMotion` when chassis SOC <= 20% or voltage <= 11.2V, and capping idle `SELF_WAKE` `freeSamplePoints` to 6.
+- **Offline Negation/Deferral Guard** (`core/.../personality/OfflineIntentRouter.kt`):
+  - Added `NEGATION_OR_DEFER_PREFIXES` (`isNegatedOrDeferred`) to prevent negated or deferred phrases from falsely triggering local fast-path home, patrol, or gimbal actions.
+- **Tests & Documentation**:
+  - Added unit tests in `PersonalityAgentTest.kt` for voiceprint privacy redaction, chassis low-battery wheel gating, and offline negation filtering.
+  - Added [`docs/PERSONALITY_AND_MIND.md`](docs/PERSONALITY_AND_MIND.md) and synchronized `README.md` / `README_EN.md`.
+
 ### Added (Batch 3: Visual Keyframe Index & Core SLAM Hardening)
 - **Visual Keyframe Index & Anti-Poisoning Gate** (`core/.../mapping/VisualKeyframeIndex.kt`, `VisualRelocalizationTest.kt`):
   - Added 192-dim upper-65% illumination-normalized `VisualDescriptor` (ignoring lower-35% floor clutter), yaw-shifted `VisualKeyframeIndex` with JSON persistence, and `VisualRelocalizeGate` separating Tier-2 pose acceptance from high-confidence keyframe enrollment.

@@ -21,6 +21,17 @@ import dev.mibot.core.state.FaceExpression
  */
 object OfflineIntentRouter {
 
+    private val NEGATION_OR_DEFER_PREFIXES = listOf(
+        "别", "不要", "不用", "不想", "不许", "不准", "先不", "暂不", "待会", "待会儿", "等会", "等会儿", "回头再", "晚点再",
+    )
+
+    private fun isNegatedOrDeferred(lower: String, keyword: String): Boolean {
+        val idx = lower.indexOf(keyword)
+        if (idx < 0) return false
+        val before = lower.substring(maxOf(0, idx - 6), idx)
+        return NEGATION_OR_DEFER_PREFIXES.any { before.endsWith(it) || before.contains(it) }
+    }
+
     fun tryMatch(req: AgentTurnRequest): AgentTurnDecision? {
         val text = req.userMessage?.trim()?.takeIf { it.isNotBlank() } ?: return null
         val lower = text.lowercase()
@@ -40,8 +51,9 @@ object OfflineIntentRouter {
             return quickDecision("本地直通：查电量", "$phoneBat$chVolt$chSoc。", FaceExpression.ATTENTIVE)
         }
 
-        // 3. 回家 / 回充电位
-        if (listOf("回家", "回充电位", "回去充电").any { lower.contains(it) }) {
+        // 3. 回家 / 回充电位（过滤“别回家/待会儿再回家”等否定或延后语境）
+        val homeKw = listOf("回家", "回充电位", "回去充电").firstOrNull { lower.contains(it) }
+        if (homeKw != null && !isNegatedOrDeferred(lower, homeKw)) {
             return quickDecision(
                 "本地直通：回家导航",
                 "好嘞，我这就开回家！",
@@ -86,8 +98,9 @@ object OfflineIntentRouter {
             )
         }
 
-        // 6. 一键巡检宿舍
-        if (listOf("巡检一下宿舍", "巡检宿舍", "查房", "宿舍巡逻一圈").any { lower.contains(it) }) {
+        // 6. 一键巡检房间
+        val patrolKw = listOf("巡检一下宿舍", "巡检宿舍", "查房", "宿舍巡逻一圈", "巡检房间", "房间巡逻").firstOrNull { lower.contains(it) }
+        if (patrolKw != null && !isNegatedOrDeferred(lower, patrolKw)) {
             return quickDecision(
                 "本地直通：宿舍多点巡检",
                 "收到！我去宿舍几个点转一圈拍照，完事发微信汇报给你。",
@@ -107,10 +120,10 @@ object OfflineIntentRouter {
         }
 
         // 8. 云台快捷转头
-        if (lower.contains("向左看") || lower.contains("往左看")) {
+        if ((lower.contains("向左看") || lower.contains("往左看")) && !isNegatedOrDeferred(lower, "左看")) {
             return quickDecision("本地直通：向左看", "往左瞅瞅～", FaceExpression.CURIOUS, listOf(AgentAction.GimbalYaw(45.0)))
         }
-        if (lower.contains("向右看") || lower.contains("往右看")) {
+        if ((lower.contains("向右看") || lower.contains("往右看")) && !isNegatedOrDeferred(lower, "右看")) {
             return quickDecision("本地直通：向右看", "往右瞅瞅～", FaceExpression.CURIOUS, listOf(AgentAction.GimbalYaw(-45.0)))
         }
         if (lower.contains("转回来") || lower.contains("看前面") || lower.contains("头回中")) {

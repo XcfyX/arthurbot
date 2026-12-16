@@ -191,8 +191,10 @@ data class AgentTurnRequest(
     val lastWeighInSummary: String? = null,
     /** 微信 ClawBot 通道实时状态（是否已绑定、24h 会话窗口与剩余主动额度）。 */
     val wechatSession: WechatSessionSnapshot = WechatSessionSnapshot(),
-    /** 声纹识别结果（"owner" | "other" | "unknown"），区分主人与室友/外放声。 */
+    /** 声纹识别结果（"owner" | "roommate:<name>" | "other" | "unknown"），区分主人与室友/外放声。 */
     val speakerIdentity: String = "unknown",
+    /** 主人是否已注册本地声纹；已注册时 "unknown" 身份同样按非主人执行隐私脱敏。 */
+    val ownerVoiceEnrolled: Boolean = false,
     /** 宿舍看门哨兵模式是否处于布防中。 */
     val dormSentryActive: Boolean = false,
     /** 安全距离跟随陪伴模式是否开启。 */
@@ -488,13 +490,22 @@ object AgenticBrainProtocol {
             )
         }
 
+        val chassisLowBattery = (req.chassisTelemetry.batterySocPercent?.let { it <= 20 } == true) ||
+            (req.chassisTelemetry.batteryVoltageV?.let { it <= 11.2 } == true)
         val body = JSONObject().apply {
             put("situation", req.bodySituation.situation.name)
             put("summary", req.bodySituation.summary)
-            put("allowAutonomousWheelMotion", req.bodySituation.allowAutonomousWheelMotion)
+            put("allowAutonomousWheelMotion", req.bodySituation.allowAutonomousWheelMotion && !chassisLowBattery)
             put("allowAutonomousGimbal", req.bodySituation.allowAutonomousGimbal)
+            put("phoneBatteryPercent", req.world.phone.batteryPercent)
+            put("phoneCharging", req.world.phone.charging)
             put("batteryPercent", req.world.phone.batteryPercent)
             put("charging", req.world.phone.charging)
+            if (req.chassisTelemetry.batterySocPercent != null) {
+                put("chassisBatterySocPercent", req.chassisTelemetry.batterySocPercent)
+            }
+            put("chassisLowBattery", chassisLowBattery)
+            put("batteryNote", "phoneBatteryPercent/phoneCharging 仅代表手机电量；底盘跑轮子电量以 chassis.batterySocPercent/batteryVoltageV 为准，底盘低电量时不要自主漫游")
             put("bodyConnected", req.chassisTelemetry.espConnected || req.world.body.bodyConnected)
             put("obstacleBlocked", req.world.body.obstacleBlocked)
             put("stopLatched", req.world.safety.motionStopLatch)
@@ -551,10 +562,11 @@ object AgenticBrainProtocol {
                 )
             }
             if (m.freeSamplePoints.isNotEmpty()) {
+                val maxPts = if (req.trigger == MindTriggerKind.SELF_WAKE) 6 else 12
                 put(
                     "freeSamplePoints",
                     JSONArray(
-                        m.freeSamplePoints.take(12).map { pt ->
+                        m.freeSamplePoints.take(maxPts).map { pt ->
                             JSONObject()
                                 .put("xM", "%.2f".format(pt.xM).toDouble())
                                 .put("yM", "%.2f".format(pt.yM).toDouble())
@@ -676,7 +688,9 @@ object AgenticBrainProtocol {
                 ),
             )
         }
-        val isNonOwnerSpeaker = req.speakerIdentity == "other" || req.speakerIdentity.startsWith("roommate:")
+        val isNonOwnerSpeaker = req.speakerIdentity == "other" ||
+            req.speakerIdentity.startsWith("roommate:") ||
+            (req.ownerVoiceEnrolled && req.speakerIdentity == "unknown")
         if (!isNonOwnerSpeaker && req.activeReminders.isNotEmpty()) {
             root.put(
                 "activeReminders",

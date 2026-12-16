@@ -871,4 +871,40 @@ class PersonalityAgentTest {
         assertTrue(dec!!.actions.any { it is AgentAction.UpsertPerson && it.name == "小陈" })
         assertTrue(dec.actions.any { it is AgentAction.CapturePersonPhoto && it.name == "小陈" })
     }
+
+    @Test
+    fun `voiceprint privacy gate, chassis low-battery gate, and offline negation filter work`() {
+        val baseReq = AgentTurnRequest(
+            trigger = MindTriggerKind.USER_MESSAGE,
+            triggerDetail = "user_input",
+            userMessage = "看看有什么提醒",
+            world = dev.mibot.core.state.WorldState(),
+            bodySituation = BodySituationAssessment(
+                situation = BodySituation.NORMAL_DESK,
+                summary = "desk",
+                instinctExpression = null,
+                allowAutonomousWheelMotion = true,
+                allowAutonomousGimbal = true,
+                urgentInterrupt = false,
+                sinceMs = 0L,
+            ),
+            chassisTelemetry = ChassisTelemetrySnapshot(espConnected = true, batterySocPercent = 15, batteryVoltageV = 10.9),
+            personality = EvolvingPersonalityState(),
+            recalledMemories = emptyList(),
+            customSkills = emptyList(),
+            recentDialogue = emptyList(),
+            activeReminders = listOf(ScheduledReminder(id = "r1", message = "私密提醒", fireAtMs = 9_999_999L)),
+            speakerIdentity = "unknown",
+            ownerVoiceEnrolled = true,
+        )
+        val ctxJson = AgenticBrainProtocol.buildUserContextJson(baseReq)
+        assertTrue(!ctxJson.contains("activeReminders"))
+        assertTrue(ctxJson.contains("\"chassisLowBattery\":true"))
+        assertTrue(ctxJson.contains("\"allowAutonomousWheelMotion\":false"))
+
+        for (negated in listOf("别回家了", "先不要向左看", "待会儿再巡检房间")) {
+            val dec = OfflineIntentRouter.tryMatch(baseReq.copy(userMessage = negated))
+            assertEquals(null, dec)
+        }
+    }
 }
