@@ -1,0 +1,54 @@
+# Dual-Battery Power Governance & Roam-to-Relocalize Policy
+
+本文档说明 ArthurBot（`:core` 模块）中的**双电池电源治理状态机**（`DualBatteryPowerGovernor`）与**通用失位探索重定位策略**（`RelocalizationRoamPolicy`），用于在无外部物理连线干扰的前提下管理手机与底盘 3S 锂电池协同供电，并在建图定位丢失时安全恢复全局位姿。
+
+---
+
+## 1. 双电池电源治理状态机（`DualBatteryPowerGovernor.kt`）
+
+### 1.1 硬件供电拓扑与 sysfs 控制意图
+
+在双电池供电拓扑下（充电桩 20V 直流输入与底盘 3S 锂电池经肖特基二极管 OR-ing 汇入降压供电轨，供 Android 手机与外设使用），`PhoneChargeSysfsCommand` 通过 `/sys/class/power_supply/battery/` 下的两个内核节点表达控制意图：
+
+| 预设指令 | `input_suspend` | `charging_enabled` | 适用场景 |
+| :--- | :---: | :---: | :--- |
+| `CUT_USB` | `1` | `1` | 离桩正常运行、主动回充/离桩过程（切断 USB 取电，保护 3S 续航并避免回充前基准电压采样被手机负载拉低） |
+| `CHARGE_PHONE` | `0` | `1` | 离桩应急补电（3S 充裕时为手机补电）或在桩双充阶段 |
+| `BYPASS_FULL` | `0` | `0` | 在桩手机已满（`>= 99%`）或双满待命离桩阶段（旁路稳供手机、停止对手机电池涓流，避免夜间反复充放震荡） |
+
+### 1.2 核心策略与迟滞/去抖门槛
+
+`DualBatteryPowerConfig` 定义了全部可配置阈值：
+
+1. **离桩正常与 3S→手机补电迟滞**：
+   - 手机电量处于 `60%..100%` 时下发 `CUT_USB`（`OFF_DOCK_NORMAL`），最大化保留 3S 底盘动力续航。
+   - 仅当手机电量低于 `60%`（`phoneTopUpStartPct`）且 3S 处于健康余量（SoC `> 30%` 且母线电压 `> 11.4V`）时，切换 `CHARGE_PHONE`（`OFF_DOCK_TOPPING_PHONE`），直到手机充至 `85%`（`phoneTopUpStopPct`）再切回 `CUT_USB`。
+2. **持续低电自动触发回充（防瞬态压降误报）**：
+   - **底盘单独低电（`NEED_DOCK_LOW_CHASSIS`）**：3S SoC `<= 20%`，或母线电压 `<= 11.1V` 并持续满 `10s`（`lowVoltageSustainMs`，过滤电机加速瞬态压降）。
+   - **双低触发（`NEED_DOCK_DUAL_LOW`）**：手机 `< 50%` 且 3S 无法继续分电（`<= 30%`、`<= 11.4V` 或遥测不可用）。
+3. **在桩 CV 尾流判满与自动离桩（`ON_DOCK_*`）**：
+   - 在桩优先开启 `CHARGE_PHONE`，手机达 `99%` 后切入 `BYPASS_FULL`（`ON_DOCK_PHONE_FULL_CHARGING_3S`，回落至 `96%` 以下再复充）。
+   - **3S 满电判据**：要求母线电压 `>= 12.55V` 且（存在电流遥测时）INA226 尾流 `|I| <= 0.15A` 持续稳定 `180s`（`chassisFullSteadyMs`），防止开路电压估算或浮充阶段误判满电；双满后保持 `BYPASS_FULL` 并发出 `shouldTriggerAutoUndock = true`（`ON_DOCK_BOTH_FULL_READY_UNDOCK`），直到真正进入 `UNDOCKING` 阶段才切换 `CUT_USB`。
+
+---
+
+## 2. 通用失位探索重定位策略（`RelocalizationRoamPolicy.kt`）
+
+当机器人在已保存地图上发生冷启动、跨区搬动或定位丢失时，`RelocalizationRoamPolicy` 为定点导航、多地标巡检与自动回充提供统一的纯决策闭环：
+
+1. **先原地、后探索**：首先连续发起 `stationaryAttemptsBeforeRoam` 次（默认 `2` 次）原地重定位尝试（`TryStationary`），避免无谓移动。
+2. **安全门禁优先**：每次 `nextAction(...)` 均优先校验急停锁存（`SAFETY_STOP_ACTIVE`）、抱起/倾倒（`LIFTED_OR_TILTED`）、底盘电压下限（`<= 10.5V` 触发 `CHASSIS_VOLTAGE_FLOOR`）以及 `90s` 总超时（`ROAM_RELOC_TIMEOUT`）与 `8` 步上限（`ROAM_RELOC_MAX_STEPS`），任一越界立即中止。
+3. **激光雷达净空交替探索**：利用前/左/右扇区最小净空，在前方净空 `>= 340mm`（`minForwardClearanceMm`）时交替执行 `0.35m` 安全前行（`MoveForward`）与 `45°` 扫描转向（`RotateInPlace`）；前方受阻时自动向净空更宽的一侧旋转 `70°` 脱困，一旦上游反馈 `relocalized = true` 立即收敛返回 `Localized`。
+
+---
+
+## 3. 单元测试覆盖
+
+上述策略均位于纯 JVM `:core` 模块，可在无实体硬件环境下运行单元测试验证：
+
+- `core/src/test/kotlin/dev/mibot/core/safety/DualBatteryPowerGovernorTest.kt`：覆盖离桩断 USB、60%/85% 补电迟滞、10s 瞬态压降过滤、双低触发回充、回充过程保电、在桩旁路及 `12.55V / <=0.15A / 180s` CV 尾流判满离桩。
+- `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt`：覆盖原地重定位优先、前行/转向交替探索、受阻避让转向以及急停/抱起/低电即时中止。
+
+```bash
+./gradlew :core:test
+```

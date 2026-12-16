@@ -68,6 +68,10 @@
 
 ---
 
+- **`RelocalizationRoamPolicy`（通用失位探索重定位）**：当原地重定位连续失败时，按「先原地尝试 → 激光雷达净空交替前行（`0.35m`）/ 旋转扫描（`45°`/`70°`）→ 急停/抱起/低电即时中止」安全探索恢复位姿（详见 [`docs/POWER_AND_DOCKING.md`](POWER_AND_DOCKING.md)）。
+
+---
+
 ## 6. 单元测试覆盖
 
 核心算法逻辑由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamUpgradeRegressionTest.kt` 覆盖验证，包含：
@@ -79,7 +83,7 @@
 - 静止驻留写入上限；
 - 薄墙粗尺度高斯-牛顿匹配与多帧重定位消歧。
 
-视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）。
+视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）；失位探索重定位策略由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt` 覆盖验证。
 
 可通过以下命令在纯 JVM 环境下运行全部核心测试（无需连接实体硬件）：
 

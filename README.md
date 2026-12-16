@@ -193,7 +193,7 @@
 ### 3. 长期记忆、连续驱力与空间感知
 - **记忆与连续性格**：内置工作记忆、中文 2-gram 召回与模糊去重、连续能量/情绪驱力、夜间睡眠记忆整合与用户规则记忆（`UserRule`）。
 - **语义物体地图 & 物品移动侦探**：VLM 看到水杯、快递、耳机等物体会自动标注到 `SemanticObjectMap`，下次发现东西被挪走还能触发 `ObjectMoveEvent` 当一把小侦探。
-- **2D 激光雷达 SLAM 与视觉防投毒重定位**：支持 FM1828 外参标定（`LidarMountExtrinsics`）、扫帧内恒速去畸变与飞点过滤、单帧 HIT 优先去重、双层动态障碍物叠加（保护静态底图并自动衰减）、静止驻留上限、4 邻域墙体光晕高斯-牛顿匹配、实墙射线穿透惩罚与多帧联合重定位精修，以及上视野 192 维视觉关键帧索引与 `VisualRelocalizeGate` 防投毒门控（详见 [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md)）；配合手机环境光/节拍监听（`AmbientEnvSensorMonitor`）、端侧 MiDaS 深度估计与 EfficientDet-Lite0 目标检测。
+- **2D 激光雷达 SLAM 与视觉防投毒重定位**：支持 FM1828 外参标定（`LidarMountExtrinsics`）、扫帧内恒速去畸变与飞点过滤、单帧 HIT 优先去重、双层动态障碍物叠加（保护静态底图并自动衰减）、静止驻留上限、4 邻域墙体光晕高斯-牛顿匹配、实墙射线穿透惩罚与多帧联合重定位精修，以及上视野 192 维视觉关键帧索引与 `VisualRelocalizeGate` 防投毒门控（详见 [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md)），并配套通用失位探索重定位策略 `RelocalizationRoamPolicy`（[`docs/POWER_AND_DOCKING.md`](docs/POWER_AND_DOCKING.md)）；配合手机环境光/节拍监听（`AmbientEnvSensorMonitor`）、端侧 MiDaS 深度估计与 EfficientDet-Lite0 目标检测。
 - **多成员识别、隐私隔离与「先想 → 再做 → 再说」心智闭环**：内置端侧轻量声纹（`SpeakerVerifier`）与本地人脸参考照预筛框架，在已注册主人声纹时对 `unknown` 及非主人说话人自动屏蔽私人提醒与称重摘要；`AutonomousMindLoop` 强制按 `Think → Act → Speak` 串行校验并全量接入 `safetyBlockReason` 安全门禁，配合底盘低电门控与离线否定语境过滤（详见 [`docs/PERSONALITY_AND_MIND.md`](docs/PERSONALITY_AND_MIND.md)）。
 
 ### 4. 2,228 个 JVM 单测守护的确定性安全核心（`:core`）
@@ -201,6 +201,7 @@
 - **死人开关防误重启（`MotionHandoff`）**：按住控制时遇到 STOP、故障或固件重启，即使故障解除，不松手重新按绝不突然前冲。
 - **250ms 固件租约看门狗（`CountGoalDriver` / `CountGoalTask`）**：每条有限距离运动帧都绑定固件时钟绝对过期时间，断连或丢包自动刹停并如实上报 `LOST / FEEDBACK_STALE`。
 - **自主闭环与异常回滚（`AutonomousLoop`）**：严格按 `Sense → Plan → Act → Observe` 推进，每一步都过 `SafetyGate`，停滞或执行异常自动下发回滚 `STOP`。
+- **双电池协同电源治理（`DualBatteryPowerGovernor`）**：统筹手机与 3S 锂电池充放电与旁路稳供（离桩 60%/85% 补电迟滞、10s 低压去抖、在桩 CV 尾流 `12.55V / ≤0.15A / 180s` 判满自动离桩，详见 [`docs/POWER_AND_DOCKING.md`](docs/POWER_AND_DOCKING.md)）。
 
 | 目录 / 模块 | 说明 |
 | :--- | :--- |
@@ -209,7 +210,7 @@
 | `core/` | 纯 JVM/Kotlin 核心安全门禁、双链路接管、运动控制、传感器融合与 2,228 个仿真单元测试 |
 | `app/` | Android 客户端（去个性化后的 Arthur 交互框架、60fps 表情与音效、视觉感知、蓝牙/Wi-Fi 与云台控制） |
 | `host/` | 纯 JVM 远程宿主机服务与配置路由模块（零第三方传输依赖） |
-| `docs/` & `CHANGELOG.md` | 架构与技术文档（[`SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md)、[`DIAGNOSTICS_AND_OTA.md`](docs/DIAGNOSTICS_AND_OTA.md)、[`PERSONALITY_AND_MIND.md`](docs/PERSONALITY_AND_MIND.md)）及 [`CHANGELOG.md`](CHANGELOG.md) 变更记录 |
+| `docs/` & `CHANGELOG.md` | 架构与技术文档（[`SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md)、[`DIAGNOSTICS_AND_OTA.md`](docs/DIAGNOSTICS_AND_OTA.md)、[`PERSONALITY_AND_MIND.md`](docs/PERSONALITY_AND_MIND.md)、[`POWER_AND_DOCKING.md`](docs/POWER_AND_DOCKING.md)）及 [`CHANGELOG.md`](CHANGELOG.md) 变更记录 |
 
 ---
 

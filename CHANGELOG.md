@@ -4,6 +4,14 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [Unreleased] - 2026-12-16
 
+### Added (Batch 5: Dual-Battery Power Governor & Universal Roam-to-Relocalize Policy)
+- **Dual-Battery Power Governance** (`core/.../safety/DualBatteryPowerGovernor.kt`, `DualBatteryPowerGovernorTest.kt`):
+  - Added `DualBatteryPowerGovernor` and `PhoneChargeSysfsCommand` (`CUT_USB`, `CHARGE_PHONE`, `BYPASS_FULL`) to coordinate Android phone + 3S Li-ion chassis power off-dock (60%/85% top-up hysteresis, 10s low-voltage sag debounce) and on-dock (phone bypass at `>= 99%`, 3S CV taper full-charge detection at `>= 12.55V && |I| <= 0.15A` held `180s` before requesting auto-undock).
+- **Universal Roam-to-Relocalize Policy** (`core/.../navigation/planning/RelocalizationRoamPolicy.kt`, `RelocalizationRoamPolicyTest.kt`):
+  - Added pure decision policy that runs stationary relocalization attempts first, then alternates LiDAR-clearance-gated forward steps (`0.35m`) and scan/avoidance rotations (`45°`/`70°`) while aborting immediately on safety stop, lift/tilt, or chassis voltage floor (`<= 10.5V`).
+- **Documentation**:
+  - Added [`docs/POWER_AND_DOCKING.md`](docs/POWER_AND_DOCKING.md), cross-referenced [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), and synchronized `README.md` / `README_EN.md`.
+
 ### Changed (Batch 4: Autonomous Mind Think-Act-Speak, Privacy & Safety Hardening)
 - **Strict Think → Act → Speak Loop** (`core/.../personality/AutonomousMindLoop.kt`):
   - Disabled premature streaming TTS during LLM inference (`onSpeechSentence = null`) and ordered `executeFilteredActions` + working-memory recording strictly before `actuator.speak(...)` so Arthur never announces actions that are blocked by safety gates.
