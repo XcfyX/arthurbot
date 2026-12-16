@@ -35,9 +35,9 @@ data class GaussNewtonLimits(
     /** Minimum endpoint count that landed on evidence for a score to be usable. */
     val minScoredEndpoints: Int = 8,
     /** Absolute score gain over the prior, in summed-probability units. */
-    val minAcceptGain: Double = 0.5,
+    val minAcceptGain: Double = 0.25,
     /** Relative gain required too, so a huge prior score cannot hide a null result. */
-    val minAcceptRatio: Double = 0.02,
+    val minAcceptRatio: Double = 0.01,
     /** Below this determinant the normal equations are degenerate (corridor / open space). */
     val minInformationDet: Double = 1e-9,
     /** Pyramid levels: 2 means 10 cm then 5 cm on a 5 cm grid. */
@@ -98,8 +98,6 @@ class GaussNewtonScanMatcher(
             filterFlyingPixels = filterFlyingPixels,
         ).filter { !it.truncated }
         if (beams.size < minBins) {
-            lastGain = 0.0
-            lastAccepted = false
             return PoseRefinement(prior, 0.0, 0.0, accepted = false)
         }
         val native = NativeField(grid, config.evidenceEpsilon)
@@ -336,7 +334,27 @@ class GaussNewtonScanMatcher(
                 }
             }
         }
-        return CoarseField(coarse, w, h, config.evidenceEpsilon)
+        // Light 4-neighbor wall halo on the coarse level: widens the gradient attraction basin
+        // from ~10 cm to ~20 cm so moderate odometry drift pulls cleanly onto thin walls, while
+        // the native fine level still judges acceptance and locks onto exact sub-cm wall centers.
+        val smoothed = coarse.copyOf()
+        for (cy in 0 until h) {
+            val rowOff = cy * w
+            for (cx in 0 until w) {
+                val cur = coarse[rowOff + cx]
+                if (cur >= occThresh) continue
+                var maxNeighbor = 0f
+                if (cx > 0 && coarse[rowOff + cx - 1] > maxNeighbor) maxNeighbor = coarse[rowOff + cx - 1]
+                if (cx + 1 < w && coarse[rowOff + cx + 1] > maxNeighbor) maxNeighbor = coarse[rowOff + cx + 1]
+                if (cy > 0 && coarse[rowOff - w + cx] > maxNeighbor) maxNeighbor = coarse[rowOff - w + cx]
+                if (cy + 1 < h && coarse[rowOff + w + cx] > maxNeighbor) maxNeighbor = coarse[rowOff + w + cx]
+                if (maxNeighbor >= occThresh) {
+                    val halo = maxNeighbor * 0.35f
+                    if (halo > cur) smoothed[rowOff + cx] = halo
+                }
+            }
+        }
+        return CoarseField(smoothed, w, h, config.evidenceEpsilon)
     }
 
     private data class Sample(val probability: Double, val gradX: Double, val gradY: Double)

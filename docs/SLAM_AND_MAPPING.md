@@ -52,13 +52,23 @@
 | 组件 | 核心机制 | 解决的问题 |
 | :--- | :--- | :--- |
 | **`SweepMapper`** | `maxStationarySweepsAtAnchor` 驻留上限（默认 `6` 帧） | 机器人在原地静止时停止向同一局部锚点无限叠加权重，防止局部墙体过度锐化锁死 |
-| **`GaussNewtonScanMatcher`** | 粗尺度金字塔采用**最大值保留池化（max-preserving pooling）** | 防止 5cm 栅格下的单像素薄墙在粗尺度下采样时被平均稀释而丢失梯度 |
+| **`GaussNewtonScanMatcher`** | 粗尺度金字塔采用**最大值保留池化 + 4 邻域墙体光晕（`0.35f`）**，收紧验收基线为 `minAcceptGain = 0.25` / `minAcceptRatio = 0.01` | 在保留 5cm 薄墙的同时将梯度吸引域从 ~10cm 拓宽至 ~20cm，显著提升里程计漂移后的收敛成功率 |
 | **`LidarRelocalizer`** | 基于 `grid.mutationVersion` 的 `CachedFields` 似然场缓存 | 避免每次重定位重复全图计算距离场，显著降低 CPU 开销 |
-| **`LidarRelocalizer`** | `rayPiercePenalty = 0.85` 射线穿墙惩罚 + `relocalizeMultiFrame` | 惩罚“光束穿透已知实墙”的伪匹配，并在对称走廊/房间中通过多帧位姿运动联合消歧 |
+| **`LidarRelocalizer`** | `rayPiercePenalty = 0.75`（`hasOccupied4Neighbor` 实墙滤波，`rayStepM >= 0.04m`）+ `relocalizeMultiFrame` 前 4 候选帧 GN 精修 | 忽略孤立单格噪点对穿墙惩罚的误触发，并对多帧联合重定位的 Top-4 候选执行高斯-牛顿精修以锁定亚厘米级墙心 |
 
 ---
 
-## 5. 单元测试覆盖
+## 5. 视觉关键帧索引与防投毒门控（`VisualKeyframeIndex.kt`）
+
+为解决纯 2D 激光雷达在对称走廊或地面杂物变化场景下的跨区误匹配，`:core` 新增纯 Kotlin 视觉粗召回与防投毒门控组件：
+
+- **`VisualDescriptor`（192 维上视野光照归一化描述子）**：仅提取相机画面**上方 65%** 区域（`8×4` 网格 × 6 维特征：4 方向边缘梯度直方图 + 归一化局部亮度对比度 + 垂直梯度能量），主动忽略下方 35% 地面鞋子、椅腿等动态杂物，并自动拒绝全黑/遮挡帧。
+- **`VisualKeyframeIndex`**：每张地图默认最多保存 `60` 个空间分布关键帧（间距 `0.40 m` / `28°`，满容时优先保留 `HOME` 锚点），支持水平列偏移（`±2` 列 ≈ `±19°`）的偏航补偿余弦检索与 JSON 序列化。
+- **`VisualRelocalizeGate`（防投毒门控）**：严格区分「位姿采纳」与「关键帧入库」两级门槛——中度匹配（如视觉 `≥ 0.74`、雷达 `≥ 0.44`、位移偏移 `≤ 0.70 m`）允许用于当前定位，但仅高置信紧锚定匹配（视觉 `≥ 0.85`、雷达 `≥ 0.58`、命中率 `≥ 0.52`、偏移 `≤ 0.55 m` / `22°`）才允许写入关键帧库，防止对称墙面把漂移位姿污染进历史库。
+
+---
+
+## 6. 单元测试覆盖
 
 核心算法逻辑由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamUpgradeRegressionTest.kt` 覆盖验证，包含：
 - 外参 180° 坐标系对齐与传感器原点偏移；
@@ -68,6 +78,8 @@
 - 双层动态叠加层对静态底图的保护与自动衰减；
 - 静止驻留写入上限；
 - 薄墙粗尺度高斯-牛顿匹配与多帧重定位消歧。
+
+视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）。
 
 可通过以下命令在纯 JVM 环境下运行全部核心测试（无需连接实体硬件）：
 

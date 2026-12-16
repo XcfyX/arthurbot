@@ -2,6 +2,20 @@
 
 All notable changes to **ArthurBot** are documented in this file.
 
+## [Unreleased] - 2026-12-16
+
+### Added (Batch 3: Visual Keyframe Index & Core SLAM Hardening)
+- **Visual Keyframe Index & Anti-Poisoning Gate** (`core/.../mapping/VisualKeyframeIndex.kt`, `VisualRelocalizationTest.kt`):
+  - Added 192-dim upper-65% illumination-normalized `VisualDescriptor` (ignoring lower-35% floor clutter), yaw-shifted `VisualKeyframeIndex` with JSON persistence, and `VisualRelocalizeGate` separating Tier-2 pose acceptance from high-confidence keyframe enrollment.
+- **Documentation**:
+  - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md) and synchronized `README.md` / `README_EN.md`.
+
+### Changed (Batch 3: Core SLAM Basin & Multi-Frame Refinement)
+- **Coarse Wall Halo & Relaxed GN Acceptance** (`core/.../mapping/GaussNewtonScanMatcher.kt`):
+  - Added 4-neighbor wall halo (`0.35f`) on the coarse pyramid level to widen the gradient attraction basin from ~10 cm to ~20 cm, and tuned `minAcceptGain = 0.25`, `minAcceptRatio = 0.01`.
+- **Solid-Wall Ray-Pierce Filtering & Multi-Frame GN Refinement** (`core/.../mapping/LidarRelocalizer.kt`):
+  - Added `hasOccupied4Neighbor()` filtering so isolated 1-cell noise specks do not trigger false ray-pierce penalties, set `rayPiercePenalty = 0.75` with `rayStepM = res.coerceAtLeast(0.04)`, and added Gauss-Newton refinement for the top-4 candidates in `relocalizeMultiFrame()`.
+
 ## [Unreleased] - 2026-12-15
 
 ### Added (Batch 2: Diagnostics Exporter & OTA Hardening)

@@ -27,8 +27,8 @@ data class RelocalizeConfig(
     val minHitFraction: Double = 0.35,
     /** Minimum score gap over the best spatially distinct rival peak to reject symmetry. */
     val minAmbiguityMargin: Double = 0.025,
-    /** Penalty weight applied when a beam ray pierces through an already-known occupied wall. */
-    val rayPiercePenalty: Double = 0.85,
+    /** Multiplicative penalty weight applied to the fraction of beams piercing solid OCCUPIED walls. */
+    val rayPiercePenalty: Double = 0.75,
 )
 
 /** Outcome of one global 2D relocalization attempt against an [OccupancyGrid]. */
@@ -409,7 +409,7 @@ class LidarRelocalizer(
         var hits = 0
         var pierced = 0
         val penaltyWeight = config.rayPiercePenalty.coerceIn(0.0, 2.5)
-        val rayStepM = (res * 2.0).coerceAtLeast(0.08)
+        val rayStepM = res.coerceAtLeast(0.04)
         val endMarginM = (res * 3.5).coerceAtLeast(0.16)
         for (beam in beams) {
             val (ox, oy) = PoseMath.robotToWorld(pose, beam.originRobotX, beam.originRobotY)
@@ -432,7 +432,10 @@ class LidarRelocalizer(
                 while (d < limit) {
                     val rx = floor((ox + d * ux - grid.originXM) / res).toInt()
                     val ry = floor((oy + d * uy - grid.originYM) / res).toInt()
-                    if (rx in 0 until w && ry in 0 until h && grid.stateAt(rx, ry) == GridCellState.OCCUPIED) {
+                    if (rx in 0 until w && ry in 0 until h &&
+                        grid.stateAt(rx, ry) == GridCellState.OCCUPIED &&
+                        hasOccupied4Neighbor(grid, rx, ry)
+                    ) {
                         pierced++
                         break
                     }
@@ -445,6 +448,16 @@ class LidarRelocalizer(
         val pierceFraction = pierced.toDouble() / n
         val combinedScore = endpointScore * (1.0 - penaltyWeight * pierceFraction).coerceAtLeast(0.0)
         return combinedScore to (hits.toDouble() / n)
+    }
+
+    /** Returns true if `(x, y)` has at least one OCCUPIED 4-neighbor (solid wall, not an isolated 1-cell noise speck). */
+    private fun hasOccupied4Neighbor(grid: OccupancyGrid, x: Int, y: Int): Boolean {
+        val w = grid.width
+        val h = grid.height
+        return (x > 0 && grid.stateAt(x - 1, y) == GridCellState.OCCUPIED) ||
+            (x + 1 < w && grid.stateAt(x + 1, y) == GridCellState.OCCUPIED) ||
+            (y > 0 && grid.stateAt(x, y - 1) == GridCellState.OCCUPIED) ||
+            (y + 1 < h && grid.stateAt(x, y + 1) == GridCellState.OCCUPIED)
     }
 
     private fun extractTopCandidates(
@@ -658,11 +671,8 @@ class LidarRelocalizer(
             return RelocalizeResult(accepted = false, reason = "NO_CANDIDATE", elapsedMs = elapsedMs(startNs))
         }
 
-        var bestPose = seedPoses[0]
-        var bestScore = -1.0
-        var bestHit = 0.0
-        val scored = ArrayList<Pair<Pose2D, Double>>(seedPoses.size)
-        for (cand in seedPoses) {
+        data class JointEval(val pose: Pose2D, val score: Double, val hit: Double)
+        fun scoreJoint(cand: Pose2D): JointEval {
             var sumScore = 0.0
             var sumHit = 0.0
             for (fe in frames) {
@@ -673,15 +683,28 @@ class LidarRelocalizer(
                 sumScore += sc
                 sumHit += ht
             }
-            val avgScore = sumScore / frames.size
-            val avgHit = sumHit / frames.size
-            scored.add(cand to avgScore)
-            if (avgScore > bestScore) {
-                bestScore = avgScore
-                bestHit = avgHit
-                bestPose = cand
-            }
+            return JointEval(cand, sumScore / frames.size, sumHit / frames.size)
         }
+        val coarseEvaluated = seedPoses.map { scoreJoint(it) }.sortedByDescending { it.score }
+        val evaluated = coarseEvaluated.mapIndexed { idx, je ->
+            if (idx >= 4) {
+                je
+            } else {
+                val gn = refiner.refine(je.pose, latestSweep, grid, ScanMatchLimits())
+                if (gn.accepted) {
+                    val refinedJoint = scoreJoint(gn.pose)
+                    if (refinedJoint.score >= je.score) refinedJoint else je
+                } else {
+                    je
+                }
+            }
+        }.sortedByDescending { it.score }
+
+        val best = evaluated.first()
+        val bestPose = best.pose
+        val bestScore = best.score
+        val bestHit = best.hit
+        val scored = evaluated.map { it.pose to it.score }
 
         var rivalScore = 0.0
         for ((cand, sc) in scored) {
