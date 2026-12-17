@@ -461,7 +461,7 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
                         consistencyScore = localFix.score,
                         hitFraction = localFix.hitFraction,
                         poseSuspect = false,
-                        reason = "LOCAL_TRACK_RECOVERED",
+                        reason = "LOCAL_TRACK_REFINED",
                     )
                 }
             }
