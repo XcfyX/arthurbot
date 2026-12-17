@@ -184,8 +184,12 @@ data class VisualKeyframe(
     val descriptor: VisualDescriptor,
     val capturedAtMs: Long,
     val source: String = "AUTO",
+    /** Gimbal yaw angle relative to chassis base_link at capture time (rad, +CCW/left). */
+    val gimbalYawRad: Double = 0.0,
 ) {
     val pose: Pose2D get() = Pose2D(xM, yM, yawRad)
+    /** Camera optical-axis yaw in map frame: chassis yaw + gimbal yaw. */
+    val cameraYawRad: Double get() = PoseMath.normalizeAngle(yawRad + gimbalYawRad)
 }
 
 /** Result of visual coarse place recognition against [VisualKeyframeIndex]. */
@@ -245,6 +249,7 @@ class VisualKeyframeIndex(
         topK: Int = 3,
         minSimilarity: Double = 0.68,
         maxColShift: Int = 2,
+        currentGimbalYawRad: Double = 0.0,
     ): List<VisualPlaceMatch> = synchronized(keyframes) {
         if (!queryDescriptor.isValid || keyframes.isEmpty()) return emptyList()
         val degPerCol = cameraHfovDeg / VisualDescriptor.GRID_COLS
@@ -261,11 +266,14 @@ class VisualKeyframeIndex(
             }
             if (bestSim >= minSimilarity) {
                 val yawOffsetDeg = bestShift * degPerCol
-                val estYaw = PoseMath.normalizeAngle(kf.yawRad + Math.toRadians(yawOffsetDeg))
+                // Camera optical-axis yaw in map frame = kf.cameraYawRad + visualShift;
+                // subtract current gimbal yaw to recover chassis base_link yaw.
+                val estCameraYaw = PoseMath.normalizeAngle(kf.cameraYawRad + Math.toRadians(yawOffsetDeg))
+                val estChassisYaw = PoseMath.normalizeAngle(estCameraYaw - currentGimbalYawRad)
                 scored.add(
                     VisualPlaceMatch(
                         keyframe = kf,
-                        estimatedPose = Pose2D(kf.xM, kf.yM, estYaw),
+                        estimatedPose = Pose2D(kf.xM, kf.yM, estChassisYaw),
                         similarity = bestSim,
                         estimatedYawOffsetDeg = yawOffsetDeg,
                     ),
@@ -296,6 +304,7 @@ class VisualKeyframeIndex(
                 .append("\",\"xM\":").append(kf.xM)
                 .append(",\"yM\":").append(kf.yM)
                 .append(",\"yawRad\":").append(kf.yawRad)
+                .append(",\"gYaw\":").append(kf.gimbalYawRad)
                 .append(",\"at\":").append(kf.capturedAtMs)
                 .append(",\"src\":\"").append(escapeJson(kf.source))
                 .append("\",\"d\":[")
@@ -316,16 +325,17 @@ class VisualKeyframeIndex(
         fun fromJsonString(mapId: String, json: String): VisualKeyframeIndex {
             val index = VisualKeyframeIndex(mapId)
             val kfRegex = Regex(
-                """\{"id":"([^"]*)","xM":([-\d.eE]+),"yM":([-\d.eE]+),"yawRad":([-\d.eE]+),"at":(\d+),"src":"([^"]*)","d":\[([^\]]*)]\}""",
+                """\{"id":"([^"]*)","xM":([-\d.eE]+),"yM":([-\d.eE]+),"yawRad":([-\d.eE]+)(?:,"gYaw":([-\d.eE]+))?,"at":(\d+),"src":"([^"]*)","d":\[([^\]]*)]\}""",
             )
             for (m in kfRegex.findAll(json)) {
                 val id = m.groupValues[1]
                 val x = m.groupValues[2].toDoubleOrNull() ?: continue
                 val y = m.groupValues[3].toDoubleOrNull() ?: continue
                 val yaw = m.groupValues[4].toDoubleOrNull() ?: continue
-                val at = m.groupValues[5].toLongOrNull() ?: 0L
-                val src = m.groupValues[6]
-                val parts = m.groupValues[7].split(',')
+                val gYaw = m.groupValues[5].toDoubleOrNull() ?: 0.0
+                val at = m.groupValues[6].toLongOrNull() ?: 0L
+                val src = m.groupValues[7]
+                val parts = m.groupValues[8].split(',')
                 if (parts.size != VisualDescriptor.DIM) continue
                 val arr = FloatArray(VisualDescriptor.DIM)
                 var ok = true
@@ -348,6 +358,7 @@ class VisualKeyframeIndex(
                             descriptor = VisualDescriptor(arr),
                             capturedAtMs = at,
                             source = src,
+                            gimbalYawRad = gYaw,
                         ),
                     )
                 }

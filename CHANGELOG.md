@@ -4,6 +4,18 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [Unreleased] - 2026-12-17
 
+### Added (Batch 8: SLAM v2 Core — EKF, Persistence Grid, BnB Pose-Graph & Gimbal Visual Compensation)
+- **2D SE(2) EKF Pose Fusion** (`core/.../mapping/EkfPoseTracker2D.kt`):
+  - Added `EkfPoseTracker2D` fusing odometry delta predictions with scan-match/visual/fiducial observations behind a 3-DOF chi-square Mahalanobis gate (`11.34`).
+- **Dual-Time-Scale Persistence Map** (`core/.../mapping/PersistenceOccupancyGrid.kt`):
+  - Added active temporary-clutter erasure while preserving high-persistence structural walls (`structuralHitThreshold = 8`) plus a rolling 3-snapshot rollback ring.
+- **Branch-and-Bound Pose-Graph SLAM** (`core/.../mapping/SubmapAndPoseGraphSlam.kt`):
+  - Added `BranchAndBoundPyramid2D`, `BranchAndBoundMatcher2D`, `PoseGraph2DOptimizer` (SE(2) LM with Huber robust kernel), and `PoseGraphSlamBackend`.
+- **Multi-Frame BnB Relocalizer & Gimbal Yaw Compensation** (`core/.../mapping/MultiFrameBranchAndBoundRelocalizer.kt`, `VisualKeyframeIndex.kt`, `SlamV2ArchitectureTest.kt`):
+  - Added multi-frame sweep fusion and optional gimbal-compensated visual prior (`cameraYawRad - gimbalYawRad`), plus `gimbalYawRad` JSON round-trip and query compensation in `VisualKeyframeIndex`.
+- **Documentation**:
+  - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), `README.md`, and `README_EN.md`.
+
 ### Added (Batch 7: Wall-Start Escape, Narrow-Passage Planning, RPP & Elastic Recovery)
 - **Wall-Start Escape & Blacklist Clock Fix** (`core/.../planning/FrontierExplorer.kt`, `facade/NavigationController.kt`):
   - Added `findNearestPassableEscapeCell` BFS fallback when starting inside a non-lethal inflation halo next to a wall or dock.

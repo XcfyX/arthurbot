@@ -95,7 +95,16 @@
 
 ---
 
-## 8. 单元测试覆盖
+## 8. SLAM v2 核心组件（Batch 8）
+
+为支持无贴纸长周期建图与全局闭环消漂，`:core` 新增以下纯 JVM SLAM v2 组件：
+
+- **2D SE(2) EKF 位姿融合（`EkfPoseTracker2D.kt`）**：融合里程计相对增量预测与扫描匹配/视觉/标签观测，通过 3 自由度卡方 99% 马氏距离门限（`mahalanobisGateSq = 11.34`）拦截单帧跳变异常值。
+- **双时间尺度持久占据栅格（`PersistenceOccupancyGrid.kt`）**：区分高频命中的结构墙体（`structuralHitThreshold = 8`）与临时杂物；在定位 `LOCKED` 且被干净射线穿透时加速擦除临时杂物（`transientEraseMultiplier = 2.5`），同时维护滚动 3 版本快照环（`maxRollingSnapshots = 3`）支持一键回滚。
+- **多分辨率分支定界与位姿图回环（`SubmapAndPoseGraphSlam.kt`）**：实现 `BranchAndBoundPyramid2D` / `BranchAndBoundMatcher2D` 全局粗到精相关扫描匹配，以及带 Huber 鲁棒核的 `PoseGraph2DOptimizer`（SE(2) Levenberg-Marquardt）；`PoseGraphSlamBackend` 按空间间隔收集关键帧、检测回环并重建无重影地图。
+- **多帧分支定界重定位与云台偏航补偿（`MultiFrameBranchAndBoundRelocalizer.kt`、`VisualKeyframeIndex.kt`）**：将最近 2–5 帧去畸变扫帧融合至最新车体系，结合结构墙层与可选的云台偏航补偿视觉先验（`cameraYawRad - gimbalYawRad`）完成重定位。
+
+## 9. 单元测试覆盖
 
 核心算法逻辑由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamUpgradeRegressionTest.kt` 覆盖验证，包含：
 - 外参 180° 坐标系对齐与传感器原点偏移；
@@ -106,7 +115,7 @@
 - 静止驻留写入上限；
 - 薄墙粗尺度高斯-牛顿匹配与多帧重定位消歧。
 
-视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）；失位探索重定位策略由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt` 覆盖验证；连续局部追踪与只改位姿创新门控由 `core/src/test/kotlin/dev/mibot/core/navigation/NavigationStabilityHardeningTest.kt` 覆盖验证；连续路径追踪、弹性碰障恢复与窄通道分级膨胀由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RppAndElasticRecoveryTest.kt` 覆盖验证。
+视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）；失位探索重定位策略由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt` 覆盖验证；连续局部追踪与只改位姿创新门控由 `core/src/test/kotlin/dev/mibot/core/navigation/NavigationStabilityHardeningTest.kt` 覆盖验证；连续路径追踪、弹性碰障恢复与窄通道分级膨胀由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RppAndElasticRecoveryTest.kt` 覆盖验证；SLAM v2 持久地图、分支定界回环、EKF 马氏门控及云台视觉偏航补偿由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamV2ArchitectureTest.kt` 覆盖验证。
 
 可通过以下命令在纯 JVM 环境下运行全部核心测试（无需连接实体硬件）：
 
