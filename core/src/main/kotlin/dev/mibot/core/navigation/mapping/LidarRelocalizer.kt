@@ -362,6 +362,153 @@ class LidarRelocalizer(
     }
 
     /**
+     * Fast local correlative + Gauss-Newton pose refinement around a prior pose.
+     * Searches `±maxPosWindowM` and `±maxYawWindowDeg` around [priorPose] using cached likelihood fields.
+     */
+    fun relocalizeLocal(
+        sweep: LidarSweep,
+        grid: OccupancyGrid,
+        priorPose: Pose2D,
+        maxRangeM: Double = grid.maxRangeM,
+        maxPosWindowM: Double = 0.90,
+        maxYawWindowDeg: Double = 45.0,
+    ): RelocalizeResult {
+        val startNs = System.nanoTime()
+        if (!priorPose.isFinite || !sweep.hasRanges) {
+            return RelocalizeResult(accepted = false, reason = "INVALID_INPUT", elapsedMs = elapsedMs(startNs))
+        }
+        val priorCell = grid.worldToCell(priorPose.xM, priorPose.yM)
+            ?: return RelocalizeResult(accepted = false, reason = "PRIOR_OUT_OF_GRID", elapsedMs = elapsedMs(startNs))
+
+        val beams = extractRelocBeams(sweep, maxRangeM)
+        if (beams.size < config.minValidBins) {
+            return RelocalizeResult(accepted = false, reason = "TOO_FEW_BEAMS", elapsedMs = elapsedMs(startNs))
+        }
+
+        val w = grid.width
+        val h = grid.height
+        val res = grid.resolutionM
+        val fineField = fieldsFor(grid).fineField
+        val beamCount = beams.size
+        val beamXs = DoubleArray(beamCount) { beams[it].endpointRobotX }
+        val beamYs = DoubleArray(beamCount) { beams[it].endpointRobotY }
+        val halfCells = kotlin.math.ceil(maxPosWindowM / res).toInt().coerceIn(2, 20)
+        val halfDeg = kotlin.math.ceil(maxYawWindowDeg).toInt().coerceIn(6, 60)
+        val invBeams = 1.0 / beamCount
+        val allowUnknownStandCell = grid.stateAt(priorCell.x, priorCell.y) != GridCellState.FREE
+        fun isStandableLocal(x: Int, y: Int): Boolean {
+            val s = grid.stateAt(x, y)
+            return s == GridCellState.FREE || (allowUnknownStandCell && s == GridCellState.UNKNOWN)
+        }
+
+        // Coarse pass inside local window (2-cell / 4-deg), keeping top-3 distinct peaks to avoid local minima.
+        val localCoarse = ArrayList<Candidate>(64)
+        for (dDeg in -halfDeg..halfDeg step 4) {
+            val yaw = PoseMath.normalizeAngle(priorPose.yawRad + Math.toRadians(dDeg.toDouble()))
+            val c = cos(yaw)
+            val s = sin(yaw)
+            val dxs = IntArray(beamCount)
+            val dys = IntArray(beamCount)
+            for (k in 0 until beamCount) {
+                dxs[k] = kotlin.math.round((beamXs[k] * c - beamYs[k] * s) / res).toInt()
+                dys[k] = kotlin.math.round((beamXs[k] * s + beamYs[k] * c) / res).toInt()
+            }
+            for (dy in -halfCells..halfCells step 2) {
+                val y = priorCell.y + dy
+                if (y !in 0 until h) continue
+                for (dx in -halfCells..halfCells step 2) {
+                    val x = priorCell.x + dx
+                    if (x !in 0 until w) continue
+                    if (!isStandableLocal(x, y)) continue
+                    var sum = 0f
+                    for (k in 0 until beamCount) {
+                        val tx = x + dxs[k]
+                        val ty = y + dys[k]
+                        if (tx in 0 until w && ty in 0 until h) sum += fineField[ty * w + tx]
+                    }
+                    val score = sum * invBeams
+                    if (score > 0.0) {
+                        localCoarse.add(Candidate(x, y, yaw, score))
+                    }
+                }
+            }
+        }
+
+        if (localCoarse.isEmpty()) {
+            return RelocalizeResult(accepted = false, reason = "NO_LOCAL_MATCH", elapsedMs = elapsedMs(startNs))
+        }
+        localCoarse.sortByDescending { it.score }
+        val localPeaks = ArrayList<Candidate>(3)
+        val localYawSep = Math.toRadians(10.0)
+        for (cand in localCoarse) {
+            val tooClose = localPeaks.any { peak ->
+                abs(cand.x - peak.x) <= 2 && abs(cand.y - peak.y) <= 2 &&
+                    abs(PoseMath.angleDelta(cand.yawRad, peak.yawRad)) < localYawSep
+            }
+            if (!tooClose) {
+                localPeaks.add(cand)
+                if (localPeaks.size >= 3) break
+            }
+        }
+
+        // Fine 1-cell / 2-deg refinement around top local peaks
+        var bestPose = priorPose
+        var bestScore = -1.0
+        for (peak in localPeaks) {
+            for (dDeg in -6..6 step 2) {
+                val yaw = PoseMath.normalizeAngle(peak.yawRad + Math.toRadians(dDeg.toDouble()))
+                val c = cos(yaw)
+                val s = sin(yaw)
+                val dxs = IntArray(beamCount)
+                val dys = IntArray(beamCount)
+                for (k in 0 until beamCount) {
+                    dxs[k] = kotlin.math.round((beamXs[k] * c - beamYs[k] * s) / res).toInt()
+                    dys[k] = kotlin.math.round((beamXs[k] * s + beamYs[k] * c) / res).toInt()
+                }
+                for (dy in -2..2) {
+                    val y = peak.y + dy
+                    if (y !in 0 until h) continue
+                    for (dx in -2..2) {
+                        val x = peak.x + dx
+                        if (x !in 0 until w) continue
+                        if (!isStandableLocal(x, y)) continue
+                        var sum = 0f
+                        for (k in 0 until beamCount) {
+                            val tx = x + dxs[k]
+                            val ty = y + dys[k]
+                            if (tx in 0 until w && ty in 0 until h) sum += fineField[ty * w + tx]
+                        }
+                        val score = sum * invBeams
+                        if (score > bestScore) {
+                            bestScore = score
+                            bestPose = cellCenterPose(grid, x, y, yaw)
+                        }
+                    }
+                }
+            }
+        }
+
+        val refined = refiner.refine(bestPose, sweep, grid, ScanMatchLimits(minValidBins = config.minValidBins))
+        val candidate = if (refined.accepted && refined.pose.isFinite &&
+            grid.worldToCell(refined.pose.xM, refined.pose.yM)?.let { isStandableLocal(it.x, it.y) } == true
+        ) {
+            refined.pose
+        } else {
+            bestPose
+        }
+        val (finalScore, hitFraction) = evaluatePose(candidate, beams, grid, fineField)
+        val ok = finalScore >= config.minAcceptScore && hitFraction >= config.minHitFraction
+        return RelocalizeResult(
+            accepted = ok,
+            pose = candidate,
+            score = finalScore,
+            hitFraction = hitFraction,
+            reason = if (ok) "LOCAL_OK" else "LOCAL_LOW_SCORE",
+            elapsedMs = elapsedMs(startNs),
+        )
+    }
+
+    /**
      * Fast O(beams) pose consistency check against [grid] without allocating full likelihood fields.
      */
     fun scorePoseConsistency(sweep: LidarSweep, grid: OccupancyGrid, pose: Pose2D): Pair<Double, Double> {
