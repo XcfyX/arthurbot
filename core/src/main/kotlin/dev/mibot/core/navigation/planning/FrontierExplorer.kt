@@ -244,6 +244,8 @@ class FrontierExplorer(
             return FrontierResult.Complete(FrontierReason.NO_FRONTIER_CELLS, emptyList(), observedFraction)
         }
 
+        val robotCell = grid.worldToCell(robotPose.xM, robotPose.yM)
+            ?: return FrontierResult.Complete(FrontierReason.INVALID_POSE, emptyList(), observedFraction)
         val costmap = PlanCostmapBuilder.build(
             grid = grid,
             robotRadiusM = options.passabilityRadiusM,
@@ -252,9 +254,13 @@ class FrontierExplorer(
             softRadiusM = 0.0,
             softCostWeight = 0.0,
         )
-        val robotCell = grid.worldToCell(robotPose.xM, robotPose.yM)
-            ?: return FrontierResult.Complete(FrontierReason.INVALID_POSE, emptyList(), observedFraction)
-        val distanceField = planner.computeDistanceField(costmap, robotCell)
+        val robotIdx = robotCell.y * width + robotCell.x
+        val seedCell = if (costmap.inflated[robotIdx] && !costmap.lethal[robotIdx]) {
+            findNearestPassableEscapeCell(grid, costmap, robotCell, options.passabilityRadiusM) ?: robotCell
+        } else {
+            robotCell
+        }
+        val distanceField = planner.computeDistanceField(costmap, seedCell)
 
         val knownFree = countKnownFree(grid)
         lastKnownFreeCells = knownFree
@@ -379,8 +385,6 @@ class FrontierExplorer(
         val target = chooseTarget(costmap, p0)
 
         if (target == null) {
-            // The cluster keeps its nearest member as a reported (unreachable)
-            // target instead of vanishing: the caller still sees it exists.
             val (px, py) = grid.cellCenterWorld(p0 % grid.width, p0 / grid.width)
             val point = WorldPoint(px, py)
             return ClusterAssessment(
@@ -405,8 +409,6 @@ class FrontierExplorer(
         val headingDeltaRad = abs(
             PoseMath.angleDelta(robotPose.yawRad, atan2(ty - robotPose.yM, tx - robotPose.xM)),
         )
-        // Size alone cannot tell "a wide doorway into a dark room" from "a long sliver
-        // along a wall". The fan probe asks the map what is actually behind each cell.
         val gain = informationGain(grid, targetCell.x, targetCell.y)
         val score = SCORE_GAIN_WEIGHT * gain +
             SCORE_SIZE_WEIGHT * min(members.size, SCORE_SIZE_CAP) -
@@ -434,21 +436,6 @@ class FrontierExplorer(
         )
     }
 
-    /**
-     * Sparse-fan information gain from a candidate standing cell.
-     *
-     * Casts [INFORMATION_GAIN_RAYS] rays out to [INFORMATION_GAIN_RANGE_M] and counts
-     * the ones whose first non-FREE encounter is UNKNOWN. A ray stopped by an
-     * OCCUPIED cell scores nothing (the wall hides whatever is behind it); a ray that
-     * stays inside known FREE space scores nothing (there is nothing new to see).
-     *
-     * This is a count of promising directions, not a count of cells: two rays into
-     * the same unseen room both score, which is intended — the fan estimates "how open
-     * is the world on the other side", not an exact area integral.
-     *
-     * `internal` so the test can probe one specific cell instead of whatever target
-     * `explore()` happens to pick.
-     */
     internal fun informationGain(grid: OccupancyGrid, cellX: Int, cellY: Int): Int {
         val stepM = grid.resolutionM
         if (stepM <= 0.0) return 0
@@ -475,7 +462,6 @@ class FrontierExplorer(
         return open
     }
 
-    /** The frontier cell whose centre is closest to the cluster centroid. */
     private fun nearestMemberToCentroid(
         grid: OccupancyGrid,
         members: List<Int>,
@@ -496,16 +482,6 @@ class FrontierExplorer(
         return best
     }
 
-    /**
-     * [p0] itself when the chassis can stand there; otherwise the nearest
-     * standable cell within [TARGET_FALLBACK_RADIUS_CELLS] in BFS order.
-     * Wall-hugging frontier cells sit inside the inflation ring by definition,
-     * so this pull-back is the normal case, not an exception.
-     *
-     * Reachability is *not* checked here: that is the distance field's job at
-     * cluster level, so an unreachable cluster is still reported as such instead
-     * of looking like "nowhere to stand".
-     */
     private fun chooseTarget(
         costmap: PlanCostmap,
         p0: Int,
@@ -540,7 +516,6 @@ class FrontierExplorer(
     private fun isStandable(costmap: PlanCostmap, index: Int): Boolean =
         costmap.isFreeCell(unknownTraversable = false, index)
 
-    /** True while an unexpired entry covers [cell]; expired entries are pruned before this runs. */
     private fun isBlacklisted(cell: GridCell, resolutionM: Double, nowMs: Long): Boolean {
         if (entries.isEmpty()) return false
         for (entry in entries) {
@@ -553,12 +528,6 @@ class FrontierExplorer(
         return false
     }
 
-    /**
-     * Drops one-failure entries whose cooldown ran out or whose reason was
-     * invalidated by new evidence: known-FREE area grew at least
-     * [BLACKLIST_GROWTH_RELEASE] beyond what it was at the failure. Two-failure
-     * entries stay for the session.
-     */
     private fun pruneBlacklist(knownFree: Int, nowMs: Long) {
         if (entries.isEmpty()) return
         entries.removeAll { entry ->
@@ -579,6 +548,48 @@ class FrontierExplorer(
         return known
     }
 
+    /**
+     * When the robot starts parked next to a wall or dock (inside the inflation halo,
+     * but not in a lethal occupied cell), BFS through raw non-occupied cells within the
+     * inflation radius to find the nearest clear standable cell to seed the distance field.
+     */
+    private fun findNearestPassableEscapeCell(
+        grid: OccupancyGrid,
+        costmap: PlanCostmap,
+        start: GridCell,
+        passabilityRadiusM: Double,
+    ): GridCell? {
+        val maxSteps = if (grid.resolutionM > 0.0) {
+            ceil(passabilityRadiusM / grid.resolutionM).toInt().coerceIn(1, 6) + 1
+        } else {
+            2
+        }
+        val width = grid.width
+        val height = grid.height
+        val visited = BooleanArray(width * height)
+        val queue = ArrayDeque<Pair<GridCell, Int>>()
+        visited[start.y * width + start.x] = true
+        queue.addLast(start to 0)
+        while (queue.isNotEmpty()) {
+            val (cur, dist) = queue.removeFirst()
+            val idx = cur.y * width + cur.x
+            if (dist > 0 && costmap.isFreeCell(unknownTraversable = false, index = idx)) {
+                return cur
+            }
+            if (dist >= maxSteps) continue
+            for (move in NEIGHBOURS_8) {
+                val nx = cur.x + move.first
+                val ny = cur.y + move.second
+                if (nx !in 0 until width || ny !in 0 until height) continue
+                val nIdx = ny * width + nx
+                if (visited[nIdx] || costmap.lethal[nIdx]) continue
+                visited[nIdx] = true
+                queue.addLast(GridCell(nx, ny) to (dist + 1))
+            }
+        }
+        return null
+    }
+
     private fun planarDistance(pose: Pose2D, point: WorldPoint): Double {
         val dx = point.xM - pose.xM
         val dy = point.yM - pose.yM
@@ -586,33 +597,18 @@ class FrontierExplorer(
     }
 
     companion object {
-        /** One failure blocks this neighbourhood for 60 s unless new evidence releases it. */
         const val BLACKLIST_COOLDOWN_MS: Long = 60_000L
-        /** Cell-centre radius of one blacklist entry. */
         const val BLACKLIST_RADIUS_MM: Int = 450
-        /** Known-FREE growth that invalidates a one-failure entry. */
         const val BLACKLIST_GROWTH_RELEASE: Double = 0.05
-        /** Failures needed inside one neighbourhood before the entry is permanent. */
         const val PERMANENT_FAIL_COUNT: Int = 2
-        /** How far from the centroid cell a standable target may be pulled back. */
         const val TARGET_FALLBACK_RADIUS_CELLS: Int = 3
 
         internal const val SCORE_SIZE_WEIGHT = 0.12
         internal const val SCORE_SIZE_CAP = 25
         internal const val SCORE_PATH_WEIGHT = 1.5
         internal const val SCORE_HEADING_WEIGHT = 0.25
-
-        /**
-         * Weight of the fan-gain term. With 45 rays an "open" frontier scores at most
-         * 13.5, which is comparable to the penalty for a 9 m detour — the gain can win
-         * a tie, but cannot send the robot across the house past a nearer doorway.
-         */
         internal const val SCORE_GAIN_WEIGHT = 0.30
-
-        /** Probe rays per frontier target: 8° apart, half the lidar's angular sampling. */
         internal const val INFORMATION_GAIN_RAYS = 45
-
-        /** Fan reach, matched to the mapping range so the probe sees what the map can. */
         internal const val INFORMATION_GAIN_RANGE_M = 3.5
 
         private const val DEFAULT_RESOLUTION_M = 0.1

@@ -84,7 +84,18 @@
 
 ---
 
-## 7. 单元测试覆盖
+## 7. 窄通道规划、连续路径追踪与碰障弹性恢复
+
+为提升室内窄间隙（如 24–35 cm 桌椅腿间距）的通行率与行驶平滑度，`:core` 新增并强化了以下规划与控制组件：
+
+- **贴墙/在桩起跑脱困与黑名单时钟对齐（`FrontierExplorer.kt` / `NavigationController.kt`）**：当机器人从墙边或充电桩旁（处于膨胀光环内但非致命占障）启动探索时，`findNearestPassableEscapeCell` 会通过有限步 BFS 搜索最近可通行自由格作为距离场种子；`blacklistFrontierTarget(cell, atMs: Long? = null)` 缺省时自动沿用 `FrontierExplorer` 内部时钟，消除跨时钟源导致冷却误判。
+- **窄通道分级膨胀（`GotoRoutePlanner.kt`）**：启用 `flexibleNarrowPassage = true` 时，采用 `NARROW_HARD_RADIUS_M = 0.10m` 硬核防撞 + `NARROW_SOFT_RADIUS_M = 0.22m` 软代价偏好（权重 `3.2`），既优先走宽敞通道，也能顺利穿过 30 cm 级窄门洞。
+- **连续路径追踪器（`RegulatedPurePursuitController.kt`）**：实现前瞻点插值、大角度原地转向（`ROTATE_TO_PATH`）、曲率限速、近障代价缩放减速、终点进近减速及加减速限幅，输出平滑连续 `(vx, wz)` 速度指令。
+- **弹性碰障绕行恢复（`ElasticContactRecovery.kt`）**：检测到低于雷达平面的低矮障碍物碰撞时，在前保险杠位置注入临时障碍栅格补丁，自动规划后退 `8–12 cm` 并朝净空更大一侧偏转 `35°` 绕行（超过 `maxConsecutiveContacts` 后安全中止）。
+
+---
+
+## 8. 单元测试覆盖
 
 核心算法逻辑由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamUpgradeRegressionTest.kt` 覆盖验证，包含：
 - 外参 180° 坐标系对齐与传感器原点偏移；
@@ -95,7 +106,7 @@
 - 静止驻留写入上限；
 - 薄墙粗尺度高斯-牛顿匹配与多帧重定位消歧。
 
-视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）；失位探索重定位策略由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt` 覆盖验证；连续局部追踪与只改位姿创新门控由 `core/src/test/kotlin/dev/mibot/core/navigation/NavigationStabilityHardeningTest.kt` 覆盖验证。
+视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）；失位探索重定位策略由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt` 覆盖验证；连续局部追踪与只改位姿创新门控由 `core/src/test/kotlin/dev/mibot/core/navigation/NavigationStabilityHardeningTest.kt` 覆盖验证；连续路径追踪、弹性碰障恢复与窄通道分级膨胀由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RppAndElasticRecoveryTest.kt` 覆盖验证。
 
 可通过以下命令在纯 JVM 环境下运行全部核心测试（无需连接实体硬件）：
 

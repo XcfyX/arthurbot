@@ -4,6 +4,17 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [Unreleased] - 2026-12-17
 
+### Added (Batch 7: Wall-Start Escape, Narrow-Passage Planning, RPP & Elastic Recovery)
+- **Wall-Start Escape & Blacklist Clock Fix** (`core/.../planning/FrontierExplorer.kt`, `facade/NavigationController.kt`):
+  - Added `findNearestPassableEscapeCell` BFS fallback when starting inside a non-lethal inflation halo next to a wall or dock.
+  - Changed `NavigationController.blacklistFrontierTarget` default `atMs` to `null` so callers inherit `FrontierExplorer`'s internal clock.
+- **Tiered Narrow-Passage Planning, RPP & Elastic Contact Recovery** (`core/.../planning/GotoRoutePlanner.kt`, `RegulatedPurePursuitController.kt`, `ElasticContactRecovery.kt`, `RppAndElasticRecoveryTest.kt`):
+  - Added `flexibleNarrowPassage` mode to `GotoRoutePlanner` (`NARROW_HARD_RADIUS_M = 0.10m`, `NARROW_SOFT_RADIUS_M = 0.22m`, soft weight `3.2`).
+  - Added `RegulatedPurePursuitController` (velocity-scaled lookahead, rotate-to-heading, curvature/clearance/approach regulation, and accel limiting).
+  - Added `ElasticContactRecovery` for low-obstacle bumper patch injection, short backup, clearer-side detour turn, and consecutive-contact abort guard.
+- **Documentation**:
+  - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), `README.md`, and `README_EN.md`.
+
 ### Changed (Batch 6: Real-Car Dual-Battery Calibration & Continuous Local Tracking Rescue)
 - **Dual-Battery CV Taper & SoC Drift Guard** (`core/.../safety/DualBatteryPowerGovernor.kt`, `DualBatteryPowerGovernorTest.kt`):
   - Calibrated `chassisFullTaperCurrentA` to `0.28` A to accommodate real-hardware on-dock quiescent draw (~0.17–0.20 A) during 180s CV-taper full-charge detection.
@@ -79,4 +90,4 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ### Changed (Hardware Safety)
 - **Retired `LIDARSTOP` / `stoplds$`** (`firmware/motor-bench/motor_bench/FM1828Device.h`, `UsbRpc.h`):
-  - Retired `fm1828RequestStop()` and split `LIDARSTOP` out of `LIDARSTART` in `UsbRpc.h`; stop requests now fail closed with `LIDAR_STOP_RETIRED_5V_ALWAYS_ON` without writing `stoplds$` to UART1 (preventing hardware power-cycle latch on always-on 5V FM1828 modules).
+  - Retired `fm1828RequestStop()` and split `LIDARSTOP` out of `UsbRpc.h`; stop requests now fail closed with `LIDAR_STOP_RETIRED_5V_ALWAYS_ON` without writing `stoplds$` to UART1 (preventing hardware power-cycle latch on always-on 5V FM1828 modules).

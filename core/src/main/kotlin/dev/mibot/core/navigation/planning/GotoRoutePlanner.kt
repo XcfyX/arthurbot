@@ -72,6 +72,13 @@ sealed interface GotoRoute {
 object GotoRoutePlanner {
     /** Locked goto inflation radius: the same 0.20 m the exploration round uses. */
     const val ROBOT_RADIUS_M = 0.20
+    /**
+     * Flexible narrow-passage hard core for the 20 x 15 cm chassis (7.5 cm half-width + 2.5 cm margin).
+     * Paired with [NARROW_SOFT_RADIUS_M] so the planner prefers open corridors when available
+     * yet still threads narrow indoor gaps (e.g. 24-35 cm between desk legs) instead of refusing.
+     */
+    const val NARROW_HARD_RADIUS_M = 0.10
+    const val NARROW_SOFT_RADIUS_M = 0.22
 
     data class Options(
         val robotRadiusM: Double = ROBOT_RADIUS_M,
@@ -86,6 +93,11 @@ object GotoRoutePlanner {
          * instead of rejecting the goto request.
          */
         val snapUnreachableGoal: Boolean = false,
+        /**
+         * Enables tiered narrow-passage inflation (hard core 0.10 m, soft preference 0.22 m)
+         * tailored to the 20 x 15 cm chassis with elastic bumper recovery.
+         */
+        val flexibleNarrowPassage: Boolean = false,
     )
 
     /** Plans against a live facade [GridSnapshot] (the exploration data plane). */
@@ -113,9 +125,24 @@ object GotoRoutePlanner {
         if (!options.robotRadiusM.isFinite() || options.robotRadiusM < 0.0) {
             return GotoRoute.Rejected(GotoRejectReason.INVALID_GOAL, "机器人半径非法")
         }
+        val effectiveHardRadiusM = if (options.flexibleNarrowPassage) {
+            minOf(options.robotRadiusM, NARROW_HARD_RADIUS_M)
+        } else {
+            options.robotRadiusM
+        }
+        val effectiveSoftRadiusM = if (options.flexibleNarrowPassage) {
+            maxOf(NARROW_SOFT_RADIUS_M, effectiveHardRadiusM + 0.12)
+        } else {
+            options.robotRadiusM + 0.14
+        }
+        val effectiveSoftWeight = if (options.flexibleNarrowPassage) 3.2 else 2.5
+        val hardFloorCells = ceil(effectiveHardRadiusM / grid.resolutionM).toInt().coerceAtLeast(1)
         val planOptions = PlanOptions(
-            robotRadiusM = options.robotRadiusM,
-            inflationMode = InflationMode.HARD,
+            robotRadiusM = effectiveHardRadiusM,
+            inflationMode = InflationMode.SOFT,
+            softInflationRadiusM = effectiveSoftRadiusM,
+            softCostWeight = effectiveSoftWeight,
+            softHardFloorCells = hardFloorCells,
             unknownTraversable = false,
             // The start is the chassis' current standing cell, which the mapper
             // never writes. The goal is exempt only when it is a recorded standing
