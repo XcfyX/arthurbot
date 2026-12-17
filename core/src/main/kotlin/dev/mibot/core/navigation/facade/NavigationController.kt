@@ -195,8 +195,8 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
      * single report is a cooldown and a second inside the same neighbourhood is permanent,
      * exactly like [FrontierExplorer.blacklist].
      */
-    fun blacklistFrontierTarget(cell: GridCell, atMs: Long = 0L): Unit = synchronized(lock) {
-        frontier.blacklist(cell, atMs)
+    fun blacklistFrontierTarget(cell: GridCell, atMs: Long? = null): Unit = synchronized(lock) {
+        if (atMs == null) frontier.blacklist(cell) else frontier.blacklist(cell, atMs)
         bump()
     }
 
@@ -461,7 +461,7 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
                         consistencyScore = localFix.score,
                         hitFraction = localFix.hitFraction,
                         poseSuspect = false,
-                        reason = "LOCAL_TRACK_REFINED",
+                        reason = "LOCAL_TRACK_RECOVERED",
                     )
                 }
             }
