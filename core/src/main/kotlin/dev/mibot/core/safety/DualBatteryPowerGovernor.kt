@@ -72,8 +72,11 @@ data class DualBatteryPowerConfig(
     val chassisFullVolts: Double = 12.55,
     /** On-dock 3S SoC % considered full only when bus voltage is unavailable. */
     val chassisFullSocPct: Int = 99,
-    /** Max |INA226 current| (A) required for CV taper completion when current telemetry is present. */
-    val chassisFullTaperCurrentA: Double = 0.15,
+    /**
+     * Max |INA226 current| (A) required for CV taper completion when current telemetry is present.
+     * Calibrated on ArthurBot hardware where quiescent on-dock chassis draw is ~0.17–0.20 A.
+     */
+    val chassisFullTaperCurrentA: Double = 0.28,
     /** Steady hold time (3 min) before declaring 3S full and triggering auto-undock. */
     val chassisFullSteadyMs: Long = 180_000L,
     /** Fallback max on-dock duration when 3S telemetry is unavailable (default 3 hours). */
@@ -233,10 +236,15 @@ class DualBatteryPowerGovernor(
         clearDockTimers()
 
         // Track sustained low 3S voltage to filter transient motor acceleration dips.
-        val chassisLowInstant = (soc != null && soc <= config.chassisLowDockSocPct) ||
+        // Guard against off-shunt INA226 Coulomb-counter drift (e.g. overnight on-dock idle draw
+        // drifting soc down while busV stays >12.2V): only trust low soc when busV is absent or
+        // plausibly near the low-voltage band.
+        val socTrustedLow = (soc != null && soc <= config.chassisLowDockSocPct) &&
+            (busV == null || busV <= config.chassisLowDockVolts + 0.3)
+        val chassisLowInstant = socTrustedLow ||
             (busV != null && busV <= config.chassisLowDockVolts)
         val chassisLowSustained = if (chassisLowInstant) {
-            if (soc != null && soc <= config.chassisLowDockSocPct) {
+            if (socTrustedLow) {
                 true
             } else {
                 val since = lowChassisSinceMs ?: now.also { lowChassisSinceMs = it }
@@ -247,10 +255,12 @@ class DualBatteryPowerGovernor(
             false
         }
 
-        val chassisReserveLowInstant = (soc != null && soc <= config.chassisReserveForPhoneSocPct) ||
+        val socTrustedReserveLow = (soc != null && soc <= config.chassisReserveForPhoneSocPct) &&
+            (busV == null || busV <= config.chassisReserveForPhoneVolts + 0.3)
+        val chassisReserveLowInstant = socTrustedReserveLow ||
             (busV != null && busV <= config.chassisReserveForPhoneVolts)
         val chassisReserveLow = if (chassisReserveLowInstant) {
-            if (soc != null && soc <= config.chassisReserveForPhoneSocPct) {
+            if (socTrustedReserveLow) {
                 true
             } else {
                 val since = reserveChassisLowSinceMs ?: now.also { reserveChassisLowSinceMs = it }

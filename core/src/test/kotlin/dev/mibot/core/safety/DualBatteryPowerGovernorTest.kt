@@ -211,4 +211,45 @@ class DualBatteryPowerGovernorTest {
         assertEquals(DualBatteryPowerMode.UNDOCKING, undocking.mode)
         assertEquals(PhoneChargeSysfsCommand.CUT_USB, undocking.sysfsCommand)
     }
+
+    @Test
+    fun realCarIdleQuiescentCurrentPassesFullCheckAndDriftedSocIsIgnoredWhenBusVHealthy() {
+        val gov = DualBatteryPowerGovernor()
+        // ArthurBot on-dock quiescent draw ~0.19A at 12.57V should still pass 180s full check
+        val t0 = gov.evaluate(
+            DualBatteryTelemetry(
+                phoneBatteryPct = 100,
+                chassisVolts = 12.57,
+                chassisSocPct = 48,
+                chassisCurrentA = 0.19,
+                isDocked = true,
+                nowMs = 1_000L,
+            ),
+        )
+        assertFalse(t0.shouldTriggerAutoUndock)
+        val t1 = gov.evaluate(
+            DualBatteryTelemetry(
+                phoneBatteryPct = 100,
+                chassisVolts = 12.57,
+                chassisSocPct = 48,
+                chassisCurrentA = 0.19,
+                isDocked = true,
+                nowMs = 185_000L,
+            ),
+        )
+        assertTrue(t1.shouldTriggerAutoUndock)
+
+        // Off-dock with drifted soc=15% but healthy busV=12.30V must NOT falsely trigger low-battery auto-dock
+        val offHealthy = gov.evaluate(
+            DualBatteryTelemetry(
+                phoneBatteryPct = 80,
+                chassisVolts = 12.30,
+                chassisSocPct = 15,
+                isDocked = false,
+                nowMs = 200_000L,
+            ),
+        )
+        assertEquals(DualBatteryPowerMode.OFF_DOCK_NORMAL, offHealthy.mode)
+        assertFalse(offHealthy.shouldTriggerAutoDock)
+    }
 }

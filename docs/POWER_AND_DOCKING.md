@@ -24,11 +24,11 @@
    - 手机电量处于 `60%..100%` 时下发 `CUT_USB`（`OFF_DOCK_NORMAL`），最大化保留 3S 底盘动力续航。
    - 仅当手机电量低于 `60%`（`phoneTopUpStartPct`）且 3S 处于健康余量（SoC `> 30%` 且母线电压 `> 11.4V`）时，切换 `CHARGE_PHONE`（`OFF_DOCK_TOPPING_PHONE`），直到手机充至 `85%`（`phoneTopUpStopPct`）再切回 `CUT_USB`。
 2. **持续低电自动触发回充（防瞬态压降误报）**：
-   - **底盘单独低电（`NEED_DOCK_LOW_CHASSIS`）**：3S SoC `<= 20%`，或母线电压 `<= 11.1V` 并持续满 `10s`（`lowVoltageSustainMs`，过滤电机加速瞬态压降）。
+   - **底盘单独低电（`NEED_DOCK_LOW_CHASSIS`）**：3S SoC `<= 20%`（且仅在母线电压缺省或 `<= 11.4V` 时采信，防止 INA226 库仑计离线漂移在 `> 12.2V` 健康电压下误触低电回充），或母线电压 `<= 11.1V` 并持续满 `10s`（`lowVoltageSustainMs`，过滤电机加速瞬态压降）。
    - **双低触发（`NEED_DOCK_DUAL_LOW`）**：手机 `< 50%` 且 3S 无法继续分电（`<= 30%`、`<= 11.4V` 或遥测不可用）。
 3. **在桩 CV 尾流判满与自动离桩（`ON_DOCK_*`）**：
    - 在桩优先开启 `CHARGE_PHONE`，手机达 `99%` 后切入 `BYPASS_FULL`（`ON_DOCK_PHONE_FULL_CHARGING_3S`，回落至 `96%` 以下再复充）。
-   - **3S 满电判据**：要求母线电压 `>= 12.55V` 且（存在电流遥测时）INA226 尾流 `|I| <= 0.15A` 持续稳定 `180s`（`chassisFullSteadyMs`），防止开路电压估算或浮充阶段误判满电；双满后保持 `BYPASS_FULL` 并发出 `shouldTriggerAutoUndock = true`（`ON_DOCK_BOTH_FULL_READY_UNDOCK`），直到真正进入 `UNDOCKING` 阶段才切换 `CUT_USB`。
+   - **3S 满电判据**：要求母线电压 `>= 12.55V` 且（存在电流遥测时）INA226 尾流 `|I| <= 0.28A`（针对实车在桩静态功耗约 `0.17–0.20A` 标定）持续稳定 `180s`（`chassisFullSteadyMs`），防止开路电压估算或浮充阶段误判满电；双满后保持 `BYPASS_FULL` 并发出 `shouldTriggerAutoUndock = true`（`ON_DOCK_BOTH_FULL_READY_UNDOCK`），直到真正进入 `UNDOCKING` 阶段才切换 `CUT_USB`。
 
 ---
 
@@ -46,7 +46,7 @@
 
 上述策略均位于纯 JVM `:core` 模块，可在无实体硬件环境下运行单元测试验证：
 
-- `core/src/test/kotlin/dev/mibot/core/safety/DualBatteryPowerGovernorTest.kt`：覆盖离桩断 USB、60%/85% 补电迟滞、10s 瞬态压降过滤、双低触发回充、回充过程保电、在桩旁路及 `12.55V / <=0.15A / 180s` CV 尾流判满离桩。
+- `core/src/test/kotlin/dev/mibot/core/safety/DualBatteryPowerGovernorTest.kt`：覆盖离桩断 USB、60%/85% 补电迟滞、10s 瞬态压降过滤、双低触发回充、回充过程保电、在桩旁路及 `12.55V / <=0.28A / 180s` 实车静态尾流判满离桩，以及健康母线电压下屏蔽库仑计 SoC 漂移误报。
 - `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt`：覆盖原地重定位优先、前行/转向交替探索、受阻避让转向以及急停/抱起/低电即时中止。
 
 ```bash
