@@ -2,7 +2,20 @@
 
 All notable changes to **ArthurBot** are documented in this file.
 
-## [Unreleased] - 2026-12-16
+## [Unreleased] - 2026-12-17
+
+### Changed (Batch 6: Real-Car Dual-Battery Calibration & Continuous Local Tracking Rescue)
+- **Dual-Battery CV Taper & SoC Drift Guard** (`core/.../safety/DualBatteryPowerGovernor.kt`, `DualBatteryPowerGovernorTest.kt`):
+  - Calibrated `chassisFullTaperCurrentA` to `0.28` A to accommodate real-hardware on-dock quiescent draw (~0.17–0.20 A) during 180s CV-taper full-charge detection.
+  - Added off-shunt INA226 Coulomb-counter SoC drift guard (`busV == null || busV <= threshold + 0.3`) so drifted low SoC readings cannot falsely trigger low-battery auto-dock when bus voltage is healthy.
+- **Continuous Local Tracking Rescue & Pose-Only Refinement** (`core/.../mapping/LidarRelocalizer.kt`, `SweepMapper.kt`, `NavigationController.kt`, `NavigationStabilityHardeningTest.kt`):
+  - Added `LidarRelocalizer.relocalizeLocal` (top-3 local peak search on cached likelihood fields with `UNKNOWN` standing-footprint fallback and GN refinement).
+  - Added `SweepMapper.refinePoseOnly` with an `acceptPose` innovation guard that updates `map <- odom` without mutating occupancy cells.
+  - Extended `NavigationController.ingestSweepIfConsistent(..., allowMapWrite)` with `LOCAL_TRACK_RECOVERED` (`±0.35m / ±20°`), `POSE_REFINED_ONLY`, and `LOCAL_TRACK_REFINED` (`±0.25m / ±15°`) paths.
+- **Documentation**:
+  - Updated [`docs/POWER_AND_DOCKING.md`](docs/POWER_AND_DOCKING.md), [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), `README.md`, and `README_EN.md`.
+
+## [2026-12-16]
 
 ### Added (Batch 5: Dual-Battery Power Governor & Universal Roam-to-Relocalize Policy)
 - **Dual-Battery Power Governance** (`core/.../safety/DualBatteryPowerGovernor.kt`, `DualBatteryPowerGovernorTest.kt`):

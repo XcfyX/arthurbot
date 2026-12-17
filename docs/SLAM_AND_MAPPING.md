@@ -68,11 +68,23 @@
 
 ---
 
+## 6. 连续局部追踪救援与只改位姿精修（`LidarRelocalizer.relocalizeLocal` / `SweepMapper.refinePoseOnly` / `NavigationController`）
+
+在已保存地图上行驶时，为避免单帧里程计打滑误报 `poseSuspect` 并将漂移涂抹进原图，`:core` 提供了三级连续局部追踪闭环：
+
+1. **`LidarRelocalizer.relocalizeLocal`**：复用缓存似然场 `fieldsFor(grid)`，在先验位姿周围局部窗口（默认 `±0.90m / ±45°`）内执行「2 格 / 4° 粗搜 Top-3 峰值 → 1 格 / 2° 精搜 → 高斯-牛顿精修」，并支持当机器人脚下尚未建图（`UNKNOWN`）时安全回退采信该区域落脚点。
+2. **`SweepMapper.refinePoseOnly`**：在只读底图模式下执行高斯-牛顿匹配并仅更新 `map <- odom` 与融合运动学状态，**绝不改写占据栅格**，同时支持 `acceptPose` 创新门控拦截分数退化匹配。
+3. **`NavigationController.ingestSweepIfConsistent(..., allowMapWrite)`**：
+   - 当得分低于一致性门槛时，先尝试 `±0.35m / ±20°` 局部相关追踪救援（`LOCAL_TRACK_RECOVERED`），救援失败再置位 `poseSuspect = true`。
+   - 当 `allowMapWrite = false`（只读导航模式）时，依次执行 `refinePoseOnly`（`POSE_REFINED_ONLY`）与紧窗口 `±0.25m / ±15°` 局部追踪纠偏（`LOCAL_TRACK_REFINED`），持续抑制里程计漂移。
+
+---
+
 - **`RelocalizationRoamPolicy`（通用失位探索重定位）**：当原地重定位连续失败时，按「先原地尝试 → 激光雷达净空交替前行（`0.35m`）/ 旋转扫描（`45°`/`70°`）→ 急停/抱起/低电即时中止」安全探索恢复位姿（详见 [`docs/POWER_AND_DOCKING.md`](POWER_AND_DOCKING.md)）。
 
 ---
 
-## 6. 单元测试覆盖
+## 7. 单元测试覆盖
 
 核心算法逻辑由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamUpgradeRegressionTest.kt` 覆盖验证，包含：
 - 外参 180° 坐标系对齐与传感器原点偏移；
@@ -83,7 +95,7 @@
 - 静止驻留写入上限；
 - 薄墙粗尺度高斯-牛顿匹配与多帧重定位消歧。
 
-视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）；失位探索重定位策略由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt` 覆盖验证。
+视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）；失位探索重定位策略由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt` 覆盖验证；连续局部追踪与只改位姿创新门控由 `core/src/test/kotlin/dev/mibot/core/navigation/NavigationStabilityHardeningTest.kt` 覆盖验证。
 
 可通过以下命令在纯 JVM 环境下运行全部核心测试（无需连接实体硬件）：
 

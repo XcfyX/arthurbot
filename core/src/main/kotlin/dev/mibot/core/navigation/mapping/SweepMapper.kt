@@ -261,6 +261,31 @@ class SweepMapper(
      * sweep would start from the raw firmware pose again and throw the correction
      * away, so the matcher could never absorb drift beyond its own search window.
      */
+    /**
+     * Pure pose refinement on an already-saved occupancy grid: runs Gauss-Newton scan matching
+     * and updates `map <- odom` + fused kinematics WITHOUT mutating occupancy cells.
+     * Used for continuous localization on saved maps so drift never smears double walls.
+     */
+    fun refinePoseOnly(
+        sweep: LidarSweep,
+        acceptPose: ((Pose2D) -> Boolean)? = null,
+    ): PoseRefinement? {
+        val pairedRaw = usablePairedPose(sweep)
+        val externalRaw = if (poseAtMs != null) odometry.pose else null
+        val raw = pairedRaw ?: externalRaw ?: return null
+        val prior = applyCorrection(raw)
+        if (grid.worldToCell(prior.xM, prior.yM) == null) return null
+        val refinement = scanMatcher.refine(prior, sweep, grid, matchLimits) ?: return null
+        if (refinement.accepted) {
+            if (acceptPose != null && !acceptPose(refinement.pose)) {
+                return refinement.copy(accepted = false)
+            }
+            adoptMatch(refinement.pose, raw)
+            updateFusedKinematics(refinement.pose, sweep.sweepAtMs)
+        }
+        return refinement
+    }
+
     private fun adoptMatch(observedMap: Pose2D, rawOdom: Pose2D) {
         if (!poseCorrectionEnabled) return
         val correction = PoseMath.compose(observedMap, PoseMath.inverse(rawOdom))
