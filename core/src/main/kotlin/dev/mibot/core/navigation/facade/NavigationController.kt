@@ -363,6 +363,7 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
         receivedAtMs: Long,
         minScore: Double = 0.36,
         minHitFraction: Double = 0.40,
+        allowMapWrite: Boolean = true,
     ): SafeMapUpdateResult = synchronized(lock) {
         if (!relocalized) {
             return@synchronized SafeMapUpdateResult(false, 0.0, 0.0, true, "NOT_RELOCALIZED")
@@ -379,12 +380,97 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
         }
         val (score, hitFrac) = relocalizer.scorePoseConsistency(sweep, mapper.grid, currentPose)
         if (score < minScore || hitFrac < minHitFraction) {
+            // Fast cached-likelihood-field local correlative tracking rescue (±0.35m / ±20°)
+            // before declaring poseSuspect — prevents losing lock under normal driving odom drift.
+            val localFix = relocalizer.relocalizeLocal(
+                sweep = sweep,
+                grid = mapper.grid,
+                priorPose = currentPose,
+                maxPosWindowM = 0.35,
+                maxYawWindowDeg = 20.0,
+            )
+            val fixedPose = localFix.pose
+            if (localFix.accepted && fixedPose != null) {
+                val odom = sweep.pairedPose ?: mapper.odometry.pose
+                mapper.adoptRelocalizedPose(
+                    mapPose = fixedPose,
+                    rawOdom = odom,
+                    boot = sweep.boot,
+                    originId = sweep.originId,
+                    atMs = sweep.sweepAtMs,
+                )
+                poseFromMap = false
+                lastFullSweep = sweep
+                bump()
+                return@synchronized SafeMapUpdateResult(
+                    integrated = false,
+                    consistencyScore = localFix.score,
+                    hitFraction = localFix.hitFraction,
+                    poseSuspect = false,
+                    reason = "LOCAL_TRACK_RECOVERED",
+                )
+            }
             return@synchronized SafeMapUpdateResult(
                 integrated = false,
                 consistencyScore = score,
                 hitFraction = hitFrac,
                 poseSuspect = true,
                 reason = "SCAN_MAP_MISMATCH",
+            )
+        }
+        if (!allowMapWrite || score < 0.58 || hitFrac < 0.62) {
+            val refined = mapper.refinePoseOnly(sweep) { candidate ->
+                val (newScore, newHit) = relocalizer.scorePoseConsistency(sweep, mapper.grid, candidate)
+                newScore + 0.02 >= score && newHit + 0.03 >= hitFrac
+            }
+            if (refined != null && refined.accepted) {
+                bump()
+                return@synchronized SafeMapUpdateResult(
+                    integrated = false,
+                    consistencyScore = score,
+                    hitFraction = hitFrac,
+                    poseSuspect = false,
+                    reason = "POSE_REFINED_ONLY",
+                )
+            }
+            // When sharp-grid GN did not accept and consistency is below high-confidence lock,
+            // run a tight cached-likelihood-field local tracking pass (±0.25m / ±15°) to keep drift bounded.
+            if (!allowMapWrite && score < 0.68) {
+                val localFix = relocalizer.relocalizeLocal(
+                    sweep = sweep,
+                    grid = mapper.grid,
+                    priorPose = currentPose,
+                    maxPosWindowM = 0.25,
+                    maxYawWindowDeg = 15.0,
+                )
+                val fixedPose = localFix.pose
+                if (localFix.accepted && fixedPose != null && localFix.score > score + 0.02) {
+                    val odom = sweep.pairedPose ?: mapper.odometry.pose
+                    mapper.adoptRelocalizedPose(
+                        mapPose = fixedPose,
+                        rawOdom = odom,
+                        boot = sweep.boot,
+                        originId = sweep.originId,
+                        atMs = sweep.sweepAtMs,
+                    )
+                    poseFromMap = false
+                    lastFullSweep = sweep
+                    bump()
+                    return@synchronized SafeMapUpdateResult(
+                        integrated = false,
+                        consistencyScore = localFix.score,
+                        hitFraction = localFix.hitFraction,
+                        poseSuspect = false,
+                        reason = "LOCAL_TRACK_REFINED",
+                    )
+                }
+            }
+            return@synchronized SafeMapUpdateResult(
+                integrated = false,
+                consistencyScore = score,
+                hitFraction = hitFrac,
+                poseSuspect = false,
+                reason = "POSE_OK_NO_WRITE",
             )
         }
         val res = processSweep(sweep)
