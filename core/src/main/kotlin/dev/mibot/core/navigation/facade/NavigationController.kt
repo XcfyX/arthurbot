@@ -1,6 +1,15 @@
 package dev.mibot.core.navigation.facade
 
 import dev.mibot.core.navigation.mapping.DeadReckoningOdometry
+import dev.mibot.core.navigation.mapping.DeskewedBeam
+import dev.mibot.core.navigation.mapping.EkfPoseTracker2D
+import dev.mibot.core.navigation.mapping.LidarSweepProcessor
+import dev.mibot.core.navigation.mapping.MapVersionSnapshot
+import dev.mibot.core.navigation.mapping.MultiFrameBranchAndBoundRelocalizer
+import dev.mibot.core.navigation.mapping.PersistenceOccupancyGrid
+import dev.mibot.core.navigation.mapping.PoseGraphSlamBackend
+import dev.mibot.core.navigation.mapping.TimedDeskewedSweep
+import dev.mibot.core.navigation.mapping.VisualPlacePrior
 import dev.mibot.core.navigation.mapping.GaussNewtonScanMatcher
 import dev.mibot.core.navigation.mapping.GridCell
 import dev.mibot.core.navigation.mapping.IdentityScanMatcher
@@ -75,6 +84,25 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
 
     private val lock = Any()
 
+    private val ekfPoseTracker = EkfPoseTracker2D().apply {
+        reset(config.odometry.initialPose)
+    }
+    private var persistenceGrid = PersistenceOccupancyGrid(
+        width = config.width,
+        height = config.height,
+        resolutionM = config.resolutionM,
+        originXM = config.effectiveOriginXM,
+        originYM = config.effectiveOriginYM,
+        config = config.persistenceMapConfig,
+    )
+    private var poseGraphSlam = PoseGraphSlamBackend(
+        width = config.width,
+        height = config.height,
+        resolutionM = config.resolutionM,
+        originXM = config.effectiveOriginXM,
+        originYM = config.effectiveOriginYM,
+    )
+    private val bnbRelocalizer = MultiFrameBranchAndBoundRelocalizer()
     private var mapper: SweepMapper = newMapper(config.odometry.initialPose, initialGrid = null)
 
     private val planner = GlobalPathPlanner()
@@ -560,6 +588,26 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
         }
         val result = mapper.onSweep(sweep)
         if (result.restartedEpoch) onEpochRestart()
+        if (result.accepted && result.pose != null && sweep.hasRanges) {
+            if (config.persistenceMapEnabled || config.poseGraphSlamEnabled) {
+                val beams = LidarSweepProcessor.extractBeams(
+                    sweep = sweep,
+                    maxRangeM = mapper.grid.maxRangeM,
+                    mount = config.lidarMount,
+                    deskewEnabled = config.deskewEnabled,
+                    filterFlyingPixels = config.filterFlyingPixels,
+                )
+                if (config.persistenceMapEnabled) {
+                    persistenceGrid.integrateBeams(result.pose, beams, highConfidenceLocked = relocalized)
+                    if (relocalized) {
+                        mapper.grid.importInt8(persistenceGrid.exportInt8(structuralOnly = false))
+                    }
+                }
+                if (config.poseGraphSlamEnabled) {
+                    poseGraphSlam.maybeAddKeyframe(result.pose, beams, sweep.sweepAtMs)
+                }
+            }
+        }
         counters = if (result.accepted) {
             counters.copy(sweepsAccepted = counters.sweepsAccepted + 1)
         } else {
@@ -870,6 +918,24 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
     fun loadSavedMapForRelocalization(loaded: LoadedMap, atMs: Long = 0L) = synchronized(lock) {
         loaded.grid.enableDynamicOverlay()
         mapper = newMapper(loaded.pose, initialGrid = loaded.grid)
+        persistenceGrid = PersistenceOccupancyGrid(
+            width = loaded.grid.width,
+            height = loaded.grid.height,
+            resolutionM = loaded.grid.resolutionM,
+            originXM = loaded.grid.originXM,
+            originYM = loaded.grid.originYM,
+            config = config.persistenceMapConfig,
+        ).apply {
+            importFromOccupancyGrid(loaded.grid)
+        }
+        poseGraphSlam = PoseGraphSlamBackend(
+            width = loaded.grid.width,
+            height = loaded.grid.height,
+            resolutionM = loaded.grid.resolutionM,
+            originXM = loaded.grid.originXM,
+            originYM = loaded.grid.originYM,
+        )
+        ekfPoseTracker.reset(loaded.pose)
         poseFromMap = true
         relocalized = false
         lastFullSweep = null
@@ -912,6 +978,118 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
             bump()
         }
         result
+    }
+
+    /**
+     * Adopts an externally computed relocalized pose (e.g. visual or multi-frame BnB)
+     * and marks localization as locked in the loaded map frame.
+     */
+    fun adoptExternalRelocalizedPose(
+        mapPose: Pose2D,
+        rawOdom: Pose2D,
+        boot: Long = 0L,
+        originId: Long = 0L,
+        atMs: Long = 0L,
+    ) = synchronized(lock) {
+        mapper.adoptRelocalizedPose(
+            mapPose = mapPose,
+            rawOdom = rawOdom,
+            boot = boot,
+            originId = originId,
+            atMs = atMs,
+        )
+        ekfPoseTracker.reset(mapPose)
+        poseFromMap = false
+        relocalized = true
+        bump()
+    }
+
+    /** Extracts deskewed beams using this controller's configured LiDAR mount and filters. */
+    fun extractDeskewedBeams(sweep: LidarSweep): List<DeskewedBeam> =
+        LidarSweepProcessor.extractBeams(
+            sweep = sweep,
+            maxRangeM = synchronized(lock) { mapper.grid.maxRangeM },
+            mount = config.lidarMount,
+            deskewEnabled = config.deskewEnabled,
+            filterFlyingPixels = config.filterFlyingPixels,
+        )
+
+    /**
+     * Runs multi-frame Branch-and-Bound relocalization against the structural wall layer
+     * (ignoring transient clutter), optionally accelerated by a gimbal-compensated visual prior.
+     */
+    fun relocalizeMultiFrameBnb(
+        observations: List<TimedDeskewedSweep>,
+        visualPrior: VisualPlacePrior? = null,
+        rawOdom: Pose2D? = null,
+    ): RelocalizeResult = synchronized(lock) {
+        val targetGrid = if (config.persistenceMapEnabled) {
+            persistenceGrid.toStructuralRelocGrid()
+        } else {
+            mapper.grid
+        }
+        val result = bnbRelocalizer.relocalize(
+            sweeps = observations,
+            grid = targetGrid,
+            visualPrior = visualPrior,
+        )
+        if (result.accepted && result.pose != null) {
+            val odom = rawOdom ?: observations.lastOrNull()?.odomPose ?: mapper.odometry.pose
+            val atMs = observations.lastOrNull()?.timestampMs ?: 0L
+            mapper.adoptRelocalizedPose(
+                mapPose = result.pose,
+                rawOdom = odom,
+                atMs = atMs,
+            )
+            ekfPoseTracker.reset(result.pose)
+            poseFromMap = false
+            relocalized = true
+            bump()
+        }
+        result
+    }
+
+    /**
+     * Runs Branch-and-Bound loop-closure detection + SE(2) LM pose-graph optimization
+     * OFF the controller mutex, then briefly locks to rebuild the occupancy grid cleanly
+     * from keyframes (eliminating double walls without stalling live telemetry).
+     */
+    fun optimizePoseGraphAndRebuildMap(): Boolean {
+        val snap = synchronized(lock) {
+            if (!config.poseGraphSlamEnabled) return false
+            poseGraphSlam.snapshotGraph()
+        }
+        val solvedPair = PoseGraphSlamBackend.solveSnapshot(snap) ?: return false
+        val (solved, loopEdge) = solvedPair
+        if (!solved.converged) return false
+        synchronized(lock) {
+            poseGraphSlam.applyOptimizationResult(solved.optimizedPoses, loopEdge)
+            val rebuilt = poseGraphSlam.rebuildPersistenceMap(config.persistenceMapConfig)
+            persistenceGrid = rebuilt
+            mapper.grid.importInt8(rebuilt.exportInt8(structuralOnly = false))
+            solved.optimizedPoses.lastOrNull()?.let { latestPose ->
+                mapper.adoptRelocalizedPose(latestPose, mapper.odometry.pose)
+                ekfPoseTracker.reset(latestPose)
+            }
+            bump()
+        }
+        return true
+    }
+
+    /** Commits a verified snapshot into the rolling 3-version [PersistenceOccupancyGrid] ring. */
+    fun commitVerifiedMapSnapshot(label: String = "verified", atMs: Long = 0L): MapVersionSnapshot =
+        synchronized(lock) {
+            persistenceGrid.commitVerifiedSnapshot(timestampMs = atMs, label = label)
+        }
+
+    /** Rolls back both [persistenceGrid] and [mapper.grid] to the specified (or latest) snapshot. */
+    fun rollbackMapSnapshot(versionId: Long? = null): Boolean = synchronized(lock) {
+        val ok = persistenceGrid.rollbackToSnapshot(versionId)
+        if (ok) {
+            mapper.grid.importInt8(persistenceGrid.exportInt8(structuralOnly = false))
+            bump()
+        }
+        ok
     }
 
     /** Saves the current high-resolution 5 cm grid into [MapLibraryStore]. */
@@ -993,6 +1171,7 @@ class NavigationController(private val config: NavigationConfig = NavigationConf
             deskewEnabled = config.deskewEnabled,
             filterFlyingPixels = config.filterFlyingPixels,
             maxStationarySweepsAtAnchor = config.maxStationarySweepsAtAnchor,
+            ekfPoseTracker = if (config.ekfPoseFusionEnabled) ekfPoseTracker else null,
         )
     }
 

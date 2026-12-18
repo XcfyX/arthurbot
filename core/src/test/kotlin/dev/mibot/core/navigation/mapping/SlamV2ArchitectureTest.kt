@@ -272,4 +272,96 @@ class SlamV2ArchitectureTest {
         // Stored camera yaw = 30 + 20 = 50 deg; current gimbal = -10 deg -> chassis yaw = 50 - (-10) = 60 deg
         assertEquals(Math.toRadians(60.0), matches[0].estimatedPose.yawRad, 1e-3)
     }
+
+    @Test
+    fun navigationControllerWiresPersistenceErasureLockGateAndRollbackEndToEnd() {
+        val origin = Pose2D(0.0, 0.0, 0.0)
+        val savedGrid = OccupancyGrid(width = 120, height = 120, resolutionM = 0.05, originXM = -3.0, originYM = -3.0)
+        val withBoxBeams = roomBeamsAt(origin, boxCenter = 0.85 to 0.0, boxHalfSize = 0.12)
+        repeat(3) { savedGrid.integrateBeams(origin, withBoxBeams) }
+        val boxCell = savedGrid.worldToCell(0.73, 0.0)!!
+        assertEquals(GridCellState.OCCUPIED, savedGrid.stateAt(boxCell.x, boxCell.y))
+
+        val loaded = LoadedMap(
+            header = MapHeader(
+                mapId = "indoor_test",
+                createdAt = "2026-12-17T00:00:00Z",
+                width = savedGrid.width,
+                height = savedGrid.height,
+                resolution = savedGrid.resolutionM,
+                origin = MapPoseJson(savedGrid.originXM, savedGrid.originYM, 0.0),
+                pose = MapPoseJson(0.0, 0.0, 0.0),
+                boot = 1L,
+                originId = 1L,
+            ),
+            grid = savedGrid,
+            pose = origin,
+            compressed = false,
+        )
+
+        val ctrl = dev.mibot.core.navigation.facade.NavigationController(
+            dev.mibot.core.navigation.facade.NavigationConfig(
+                width = 120,
+                height = 120,
+                resolutionM = 0.05,
+                originXM = -3.0,
+                originYM = -3.0,
+                scanMatchingEnabled = false,
+                ekfPoseFusionEnabled = true,
+                poseGraphSlamEnabled = true,
+                persistenceMapEnabled = true,
+                persistenceMapConfig = PersistenceMapConfig(structuralHitThreshold = 10, transientErasePierces = 2),
+            ),
+        )
+        ctrl.loadSavedMapForRelocalization(loaded)
+        val snapBefore = ctrl.commitVerifiedMapSnapshot("before_erase", 1000L)
+
+        // Build clean sweeps with the box removed
+        val cleanBeams = roomBeamsAt(origin, boxCenter = null)
+        val cleanRanges = DoubleArray(90) { i -> cleanBeams[i].rangeM }
+
+        // Relocalize so relocalized == true (LOCKED), then feed clean sweeps via onSweep
+        ctrl.adoptExternalRelocalizedPose(origin, origin, boot = 1L, originId = 1L, atMs = 2000L)
+        for (k in 0 until 12) {
+            val t = 2200L + k * 250L
+            ctrl.onExternalPose(origin, t)
+            ctrl.onSweep(
+                LidarSweep(
+                    sweepAtMs = t,
+                    receivedAtMs = t,
+                    boot = 1L,
+                    originId = 1L,
+                    session = 1L,
+                    epoch = 1L,
+                    health = "OK",
+                    fresh = true,
+                    enabled = true,
+                    coveragePct = 100,
+                    ageMs = 0L,
+                    revolutions = k.toLong() + 1L,
+                    rangesM = cleanRanges,
+                    pairedPose = origin,
+                    pairedPoseOriginId = 1L,
+                ),
+                receivedAtMs = t,
+            )
+        }
+
+        // Verify mapper.grid (external read path used by UI, planner, and saveToLibrary) erased the temporary box!
+        val afterEraseState = ctrl.readGrid { it.stateAt(boxCell.x, boxCell.y) }
+        assertEquals(
+            "LOCKED clean sweeps must sync erased temporary box back into mapper.grid",
+            GridCellState.FREE,
+            afterEraseState,
+        )
+
+        // Verify snapshot rollback restores mapper.grid to pre-erase state
+        assertTrue(ctrl.rollbackMapSnapshot(snapBefore.versionId))
+        val afterRollbackState = ctrl.readGrid { it.stateAt(boxCell.x, boxCell.y) }
+        assertEquals(
+            "Snapshot rollback must restore mapper.grid",
+            GridCellState.OCCUPIED,
+            afterRollbackState,
+        )
+    }
 }

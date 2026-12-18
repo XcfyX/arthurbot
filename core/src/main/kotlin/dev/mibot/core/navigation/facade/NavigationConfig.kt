@@ -3,6 +3,7 @@ package dev.mibot.core.navigation.facade
 import dev.mibot.core.navigation.mapping.DeadReckoningOdometry
 import dev.mibot.core.navigation.mapping.GaussNewtonLimits
 import dev.mibot.core.navigation.mapping.LidarMountExtrinsics
+import dev.mibot.core.navigation.mapping.PersistenceMapConfig
 import dev.mibot.core.navigation.mapping.Pose2D
 import dev.mibot.core.navigation.mapping.SweepGateLimits
 import dev.mibot.core.navigation.planning.BlockageLimits
@@ -87,6 +88,14 @@ data class NavigationConfig(
     val minFrameIntervalMs: Long = 0,
     /** Records the first accepted odometry pose as the return-home reference. */
     val recordHomeOnFirstPose: Boolean = true,
+    /** Enables 2D SE(2) EKF pose fusion inside SweepMapper with chi-square outlier gating. */
+    val ekfPoseFusionEnabled: Boolean = false,
+    /** Enables submap keyframe collection and Branch-and-Bound SE(2) pose-graph loop closure. */
+    val poseGraphSlamEnabled: Boolean = false,
+    /** Enables dual-time-scale PersistenceOccupancyGrid tracking and rolling snapshot rollback. */
+    val persistenceMapEnabled: Boolean = false,
+    /** Tuning for [PersistenceOccupancyGrid] when [persistenceMapEnabled] is true. */
+    val persistenceMapConfig: PersistenceMapConfig = PersistenceMapConfig(),
 ) {
     init {
         require(width in 1..4096 && height in 1..4096) { "grid must be 1..4096 cells per side" }
