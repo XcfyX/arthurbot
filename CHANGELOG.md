@@ -4,6 +4,14 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [Unreleased] - 2026-12-18
 
+### Added (Batch 11: NavigationController SLAM v2 Runtime Wiring & E2E Test)
+- **NavigationConfig & Controller Runtime Wiring** (`core/.../facade/NavigationConfig.kt`, `NavigationController.kt`):
+  - Added `ekfPoseFusionEnabled`, `poseGraphSlamEnabled`, `persistenceMapEnabled` (default `false`), and `persistenceMapConfig` to `NavigationConfig`.
+  - Wired `EkfPoseTracker2D` into `SweepMapper`, synchronized `PersistenceOccupancyGrid` and `PoseGraphSlamBackend` on `loadSavedMapForRelocalization`, and gated temporary-clutter erasure sync on `relocalized == true` in `processSweep`.
+  - Added `adoptExternalRelocalizedPose`, `extractDeskewedBeams`, `relocalizeMultiFrameBnb`, lock-free `optimizePoseGraphAndRebuildMap`, `commitVerifiedMapSnapshot`, and `rollbackMapSnapshot`.
+- **End-to-End Test & Documentation** (`SlamV2ArchitectureTest.kt`, `docs/SLAM_AND_MAPPING.md`, `README.md`, `README_EN.md`):
+  - Added `navigationControllerWiresPersistenceErasureLockGateAndRollbackEndToEnd` verifying `LOCKED` clutter erasure sync and snapshot rollback on `mapper.grid` (using sanitized `mapId = "indoor_test"`).
+
 ### Fixed (Batch 10: SLAM v2 Audit Hardening — Symmetry Peak Guard, Lock-Free Snapshot & Obstacle Writeback)
 - **Symmetry Peak Disambiguation & Lock-Free Pose-Graph Solve** (`core/.../mapping/SubmapAndPoseGraphSlam.kt`, `MultiFrameBranchAndBoundRelocalizer.kt`):
   - Added distinct `secondBestScore` tracking (`> 0.40 m` or `> 25°`) in `BranchAndBoundMatcher2D` and `AMBIGUOUS_SYMMETRY_PEAK` rejection (`minAmbiguityMargin = 0.04`) in `MultiFrameBranchAndBoundRelocalizer`.

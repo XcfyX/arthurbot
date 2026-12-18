@@ -117,6 +117,15 @@
 - **无锁位姿图优化与自定义原点（`SubmapAndPoseGraphSlam.kt`）**：`PoseGraphSlamBackend` 支持传入自定义 `originXM` / `originYM`，并提供 `snapshotGraph()`、`PoseGraphSlamBackend.solveSnapshot(...)` 与 `applyOptimizationResult(...)`，允许在互斥锁外执行回环检测与 LM 求解，避免阻塞实时遥测。
 - **碰障栅格直接写回与窄通道一致性（`OccupancyGrid.kt`、`ElasticContactRecovery.kt`、`GotoRoutePlanner.kt`）**：新增 `OccupancyGrid.markCellOccupied(...)`（动态叠加层启用时优先写入叠加层以保护静态底图）；`ElasticContactRecovery` 直接将车头低矮障碍写入占据栅格；`GotoRoutePlanner.findNearestReachableGoal` 与 `isSegmentClear` 同步遵循 `flexibleNarrowPassage` 的 `0.10m` 硬核半径。
 
+### 8.3 `NavigationController` SLAM v2 运行时接线（Batch 11）
+
+- **配置开关（`NavigationConfig.kt`）**：新增 `ekfPoseFusionEnabled`、`poseGraphSlamEnabled`、`persistenceMapEnabled`（默认均 `false` 保持向后兼容）与 `persistenceMapConfig`。
+- **端到端闭环接线（`NavigationController.kt`）**：
+  - 将 `EkfPoseTracker2D` 接入 `SweepMapper`，并在 `loadSavedMapForRelocalization` 时按已加载地图尺寸/原点同步重建 `PersistenceOccupancyGrid` 与 `PoseGraphSlamBackend`。
+  - 在 `processSweep` 中按 `relocalized` 状态驱动双时间尺度杂物擦除并同步回 `mapper.grid`，同时收集位姿图关键帧。
+  - 新增 `adoptExternalRelocalizedPose(...)`、`extractDeskewedBeams(...)`、`relocalizeMultiFrameBnb(...)`、`optimizePoseGraphAndRebuildMap()`（锁外执行 `PoseGraphSlamBackend.solveSnapshot(...)`）、`commitVerifiedMapSnapshot(...)` 与 `rollbackMapSnapshot(...)`。
+  - `SlamV2ArchitectureTest.navigationControllerWiresPersistenceErasureLockGateAndRollbackEndToEnd` 覆盖 `LOCKED` 态杂物擦除与快照回滚全链路。
+
 ## 9. 单元测试覆盖
 
 核心算法逻辑由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamUpgradeRegressionTest.kt` 覆盖验证，包含：
