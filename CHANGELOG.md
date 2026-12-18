@@ -4,6 +4,16 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [Unreleased] - 2026-12-18
 
+### Fixed (Batch 10: SLAM v2 Audit Hardening — Symmetry Peak Guard, Lock-Free Snapshot & Obstacle Writeback)
+- **Symmetry Peak Disambiguation & Lock-Free Pose-Graph Solve** (`core/.../mapping/SubmapAndPoseGraphSlam.kt`, `MultiFrameBranchAndBoundRelocalizer.kt`):
+  - Added distinct `secondBestScore` tracking (`> 0.40 m` or `> 25°`) in `BranchAndBoundMatcher2D` and `AMBIGUOUS_SYMMETRY_PEAK` rejection (`minAmbiguityMargin = 0.04`) in `MultiFrameBranchAndBoundRelocalizer`.
+  - Added custom `originXM`/`originYM` support and lock-free `GraphSnapshot`, `PoseGraphSlamBackend.solveSnapshot(...)`, and `applyOptimizationResult(...)` for off-mutex loop closure & LM optimization.
+- **Direct Bumper Obstacle Writeback & Narrow-Passage Consistency** (`core/.../mapping/OccupancyGrid.kt`, `planning/ElasticContactRecovery.kt`, `GotoRoutePlanner.kt`, `RppAndElasticRecoveryTest.kt`):
+  - Added `OccupancyGrid.markCellOccupied(cellX, cellY)` (writing to the dynamic overlay when enabled) and wired it into `ElasticContactRecovery`.
+  - Aligned `GotoRoutePlanner.findNearestReachableGoal` and `isSegmentClear` with `flexibleNarrowPassage` (`NARROW_HARD_RADIUS_M = 0.10m`) and expanded `RppAndElasticRecoveryTest`.
+- **Documentation**:
+  - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), `README.md`, and `README_EN.md`.
+
 ### Fixed (Batch 9: Wheel-Slip Ghost-Wall Protection & EKF Scan-Match Gating)
 - **Local Branch-and-Bound Slip Recovery** (`core/.../mapping/ScanMatcher.kt`, `GaussNewtonScanMatcher.kt`):
   - Added `scoredEndpoints`, `recoveredViaSlipSearch`, and `meanHitProbability` to `PoseRefinement`.

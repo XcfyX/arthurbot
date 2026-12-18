@@ -111,6 +111,12 @@
 - **本地分支定界打滑恢复（`GaussNewtonScanMatcher.kt`、`ScanMatcher.kt`）**：`PoseRefinement` 新增 `scoredEndpoints`、`recoveredViaSlipSearch` 与 `meanHitProbability`。当局部高斯-牛顿收敛后的平均击中概率低于 `slipRecoveryTriggerMeanProb = 0.48`（超出 `±8°` 收敛盆地）且启用 `enableLocalSlipRecovery` 时，自动在 `±0.35m / ±35°` 窗口内触发缓存的 `BranchAndBoundPyramid2D` 粗到精搜索并接高斯-牛顿精修。
 - **EKF 马氏门控与错配禁写闸门（`SweepMapper.kt`、`SweepGate.kt`）**：`SweepMapper` 接入可选 `ekfPoseTracker: EkfPoseTracker2D?` 与 `rejectMisalignedWrites`；普通匹配通过 EKF 卡方门限校验（异常置 `SweepDropReason.EKF_REJECTED`），已恢复打滑位姿则通过 `adoptSlipRecovery` 重置 EKF 基准避免误拒；未通过局部恢复且平均击中概率低于 `minWriteMeanHitProb = 0.35` 的扫帧在写入栅格前直接丢弃（`SweepDropReason.SCAN_MISALIGNED`）。
 
+### 8.2 P0/P1 审计加固：对称峰值消歧、无锁回环快照与障碍写回（Batch 10）
+
+- **对称走廊歧义拒识（`SubmapAndPoseGraphSlam.kt`、`MultiFrameBranchAndBoundRelocalizer.kt`）**：`BranchAndBoundMatcher2D` 跟踪与主峰相距 `> 0.40 m` 或 `> 25°` 的次优独立峰值（`secondBestScore`）；`MultiFrameBranchAndBoundRelocalizer` 通过 `minAmbiguityMargin = 0.04` 拒绝 180° 对称走廊误锁定（返回 `AMBIGUOUS_SYMMETRY_PEAK`）。
+- **无锁位姿图优化与自定义原点（`SubmapAndPoseGraphSlam.kt`）**：`PoseGraphSlamBackend` 支持传入自定义 `originXM` / `originYM`，并提供 `snapshotGraph()`、`PoseGraphSlamBackend.solveSnapshot(...)` 与 `applyOptimizationResult(...)`，允许在互斥锁外执行回环检测与 LM 求解，避免阻塞实时遥测。
+- **碰障栅格直接写回与窄通道一致性（`OccupancyGrid.kt`、`ElasticContactRecovery.kt`、`GotoRoutePlanner.kt`）**：新增 `OccupancyGrid.markCellOccupied(...)`（动态叠加层启用时优先写入叠加层以保护静态底图）；`ElasticContactRecovery` 直接将车头低矮障碍写入占据栅格；`GotoRoutePlanner.findNearestReachableGoal` 与 `isSegmentClear` 同步遵循 `flexibleNarrowPassage` 的 `0.10m` 硬核半径。
+
 ## 9. 单元测试覆盖
 
 核心算法逻辑由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamUpgradeRegressionTest.kt` 覆盖验证，包含：
