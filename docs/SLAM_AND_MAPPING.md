@@ -104,6 +104,13 @@
 - **多分辨率分支定界与位姿图回环（`SubmapAndPoseGraphSlam.kt`）**：实现 `BranchAndBoundPyramid2D` / `BranchAndBoundMatcher2D` 全局粗到精相关扫描匹配，以及带 Huber 鲁棒核的 `PoseGraph2DOptimizer`（SE(2) Levenberg-Marquardt）；`PoseGraphSlamBackend` 按空间间隔收集关键帧、检测回环并重建无重影地图。
 - **多帧分支定界重定位与云台偏航补偿（`MultiFrameBranchAndBoundRelocalizer.kt`、`VisualKeyframeIndex.kt`）**：将最近 2–5 帧去畸变扫帧融合至最新车体系，结合结构墙层与可选的云台偏航补偿视觉先验（`cameraYawRad - gimbalYawRad`）完成重定位。
 
+### 8.1 车轮打滑防重影保护（Batch 9）
+
+为防止室内光滑地面打滑导致航向跳变并将旋转重影墙体写入底图，`:core` 在扫描匹配与入图闸门中增加了三层防护：
+
+- **本地分支定界打滑恢复（`GaussNewtonScanMatcher.kt`、`ScanMatcher.kt`）**：`PoseRefinement` 新增 `scoredEndpoints`、`recoveredViaSlipSearch` 与 `meanHitProbability`。当局部高斯-牛顿收敛后的平均击中概率低于 `slipRecoveryTriggerMeanProb = 0.48`（超出 `±8°` 收敛盆地）且启用 `enableLocalSlipRecovery` 时，自动在 `±0.35m / ±35°` 窗口内触发缓存的 `BranchAndBoundPyramid2D` 粗到精搜索并接高斯-牛顿精修。
+- **EKF 马氏门控与错配禁写闸门（`SweepMapper.kt`、`SweepGate.kt`）**：`SweepMapper` 接入可选 `ekfPoseTracker: EkfPoseTracker2D?` 与 `rejectMisalignedWrites`；普通匹配通过 EKF 卡方门限校验（异常置 `SweepDropReason.EKF_REJECTED`），已恢复打滑位姿则通过 `adoptSlipRecovery` 重置 EKF 基准避免误拒；未通过局部恢复且平均击中概率低于 `minWriteMeanHitProb = 0.35` 的扫帧在写入栅格前直接丢弃（`SweepDropReason.SCAN_MISALIGNED`）。
+
 ## 9. 单元测试覆盖
 
 核心算法逻辑由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamUpgradeRegressionTest.kt` 覆盖验证，包含：
@@ -115,7 +122,7 @@
 - 静止驻留写入上限；
 - 薄墙粗尺度高斯-牛顿匹配与多帧重定位消歧。
 
-视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）；失位探索重定位策略由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt` 覆盖验证；连续局部追踪与只改位姿创新门控由 `core/src/test/kotlin/dev/mibot/core/navigation/NavigationStabilityHardeningTest.kt` 覆盖验证；连续路径追踪、弹性碰障恢复与窄通道分级膨胀由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RppAndElasticRecoveryTest.kt` 覆盖验证；SLAM v2 持久地图、分支定界回环、EKF 马氏门控及云台视觉偏航补偿由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamV2ArchitectureTest.kt` 覆盖验证。
+视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）；失位探索重定位策略由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt` 覆盖验证；连续局部追踪与只改位姿创新门控由 `core/src/test/kotlin/dev/mibot/core/navigation/NavigationStabilityHardeningTest.kt` 覆盖验证；连续路径追踪、弹性碰障恢复与窄通道分级膨胀由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RppAndElasticRecoveryTest.kt` 覆盖验证；SLAM v2 持久地图、分支定界回环、EKF 马氏门控及云台视觉偏航补偿由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamV2ArchitectureTest.kt` 覆盖验证；车轮打滑局部 BnB 恢复与极端打滑禁写保护由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamSlipProtectionTest.kt` 覆盖验证。
 
 可通过以下命令在纯 JVM 环境下运行全部核心测试（无需连接实体硬件）：
 

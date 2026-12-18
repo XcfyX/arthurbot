@@ -2,7 +2,20 @@
 
 All notable changes to **ArthurBot** are documented in this file.
 
-## [Unreleased] - 2026-12-17
+## [Unreleased] - 2026-12-18
+
+### Fixed (Batch 9: Wheel-Slip Ghost-Wall Protection & EKF Scan-Match Gating)
+- **Local Branch-and-Bound Slip Recovery** (`core/.../mapping/ScanMatcher.kt`, `GaussNewtonScanMatcher.kt`):
+  - Added `scoredEndpoints`, `recoveredViaSlipSearch`, and `meanHitProbability` to `PoseRefinement`.
+  - Added bounded local `BranchAndBoundPyramid2D` recovery (`±0.35m / ±35°`, `slipRecoveryTriggerMeanProb = 0.48`, `minSlipRecoveryMeanProb = 0.42`) with Gauss-Newton polish and `diagnosticsSummary()` telemetry.
+- **Misaligned-Write Gate & EKF Integration** (`core/.../mapping/SweepGate.kt`, `SweepMapper.kt`, `SlamSlipProtectionTest.kt`):
+  - Added `SCAN_MISALIGNED` and `EKF_REJECTED` to `SweepDropReason`.
+  - Wired optional `ekfPoseTracker: EkfPoseTracker2D?` and `rejectMisalignedWrites` (`minWriteMeanHitProb = 0.35`) into `SweepMapper`, resetting the EKF baseline on verified slip recovery via `adoptSlipRecovery`.
+  - Added `SlamSlipProtectionTest` covering 22° rotational slip recovery and 55° unrecoverable slip rejection before mutating the grid.
+- **Documentation**:
+  - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), `README.md`, and `README_EN.md`.
+
+## [2026-12-17]
 
 ### Added (Batch 8: SLAM v2 Core — EKF, Persistence Grid, BnB Pose-Graph & Gimbal Visual Compensation)
 - **2D SE(2) EKF Pose Fusion** (`core/.../mapping/EkfPoseTracker2D.kt`):
