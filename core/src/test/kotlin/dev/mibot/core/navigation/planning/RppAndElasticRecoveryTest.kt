@@ -87,6 +87,12 @@ class RppAndElasticRecoveryTest {
         assertTrue(plan1.backupDistanceM in 0.08..0.14)
         assertTrue("Must turn left toward clearer side", plan1.detourTurnDeg > 20.0)
         assertTrue("Must inject front bumper obstacle cells", plan1.injectedObstacleCells.isNotEmpty())
+        assertTrue(
+            "Injected bumper cells must be written directly into OccupancyGrid as OCCUPIED",
+            plan1.injectedObstacleCells.all { c ->
+                grid.stateAt(c.x, c.y) == dev.mibot.core.navigation.mapping.GridCellState.OCCUPIED
+            },
+        )
 
         // Right side clearer -> must turn right (-deg)
         val plan2 = recovery.planRecovery(pose, grid, leftClearanceM = 0.15, rightClearanceM = 0.90)
@@ -140,5 +146,17 @@ class RppAndElasticRecoveryTest {
             ),
         )
         assertTrue("Flexible narrow-passage mode must find a path through 30cm doorway, got $flexible", flexible is GotoRoute.Ready)
+        assertTrue(
+            "isSegmentClear must agree with flexibleNarrowPassage through 30cm doorway",
+            GotoRoutePlanner.isSegmentClear(
+                grid = grid,
+                from = start,
+                to = goal,
+                options = GotoRoutePlanner.Options(
+                    robotRadiusM = GotoRoutePlanner.ROBOT_RADIUS_M,
+                    flexibleNarrowPassage = true,
+                ),
+            ),
+        )
     }
 }

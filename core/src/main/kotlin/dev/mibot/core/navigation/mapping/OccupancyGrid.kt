@@ -373,6 +373,23 @@ class OccupancyGrid(
         return true
     }
 
+    /**
+     * Marks a single in-bounds cell as OCCUPIED (e.g. from tactile/bumper contact inference).
+     * Writes into the dynamic overlay when active so static saved walls remain untouched.
+     */
+    fun markCellOccupied(cellX: Int, cellY: Int): Boolean {
+        if (!inBounds(cellX, cellY)) return false
+        val index = cellY * width + cellX
+        val dyn = dynamicLogOdds
+        if (dyn != null) {
+            dyn[index] = (occupiedThreshold + 1.0f).coerceIn(DYNAMIC_MIN_LOG_ODDS, DYNAMIC_MAX_LOG_ODDS)
+        } else {
+            logOdds[index] = (occupiedThreshold + 1.0f).coerceIn(minLogOdds, maxLogOdds)
+        }
+        mutationVersion++
+        return true
+    }
+
     fun reset() {
         logOdds.fill(0f)
         staticBase = null

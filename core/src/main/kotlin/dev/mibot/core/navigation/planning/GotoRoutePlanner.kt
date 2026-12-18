@@ -200,10 +200,15 @@ object GotoRoutePlanner {
         options: Options,
     ): WorldPoint? {
         val startCell = grid.worldToCell(pose.xM, pose.yM) ?: return null
-        val exemptRadiusCells = ceil(options.robotRadiusM / grid.resolutionM).toInt()
+        val effectiveHardRadiusM = if (options.flexibleNarrowPassage) {
+            minOf(options.robotRadiusM, NARROW_HARD_RADIUS_M)
+        } else {
+            options.robotRadiusM
+        }
+        val exemptRadiusCells = ceil(effectiveHardRadiusM / grid.resolutionM).toInt()
         val costmap = PlanCostmapBuilder.build(
             grid = grid,
-            robotRadiusM = options.robotRadiusM,
+            robotRadiusM = effectiveHardRadiusM,
             overlay = emptyList(),
             mode = InflationMode.HARD,
             softRadiusM = 0.0,
@@ -318,13 +323,18 @@ object GotoRoutePlanner {
         }
         val startCell = grid.worldToCell(from.xM, from.yM) ?: return false
         val goalCell = grid.worldToCell(to.xM, to.yM) ?: return false
-        val exemptRadiusCells = ceil(options.robotRadiusM / grid.resolutionM).toInt()
+        val effectiveHardRadiusM = if (options.flexibleNarrowPassage) {
+            minOf(options.robotRadiusM, NARROW_HARD_RADIUS_M)
+        } else {
+            options.robotRadiusM
+        }
+        val exemptRadiusCells = ceil(effectiveHardRadiusM / grid.resolutionM).toInt()
         val exempt = ArrayList<GridCell>(2)
         exempt += startCell
         if (options.rememberedStandingPose) exempt += goalCell
         val costmap = PlanCostmapBuilder.build(
             grid = grid,
-            robotRadiusM = options.robotRadiusM,
+            robotRadiusM = effectiveHardRadiusM,
             overlay = emptyList(),
             mode = InflationMode.HARD,
             softRadiusM = 0.0,

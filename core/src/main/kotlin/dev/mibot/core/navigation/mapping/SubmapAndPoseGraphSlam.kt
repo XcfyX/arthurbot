@@ -90,6 +90,8 @@ data class BranchAndBoundMatch(
     val pose: Pose2D,
     val score: Double,
     val nodesEvaluated: Int,
+    /** Best score of any distinct pose separated by > 0.40 m or > 25 deg from [pose]. */
+    val secondBestScore: Double = 0.0,
 )
 
 /**
@@ -196,13 +198,29 @@ object BranchAndBoundMatcher2D {
 
         var bestScore = minScore
         var bestNode: SearchNode? = null
+        var secondBestScore = 0.0
+        val distinctLeaves = ArrayList<SearchNode>(32)
+
+        fun isDistinctFrom(a: SearchNode, b: SearchNode): Boolean {
+            val dx = (a.xCell - b.xCell) * res
+            val dy = (a.yCell - b.yCell) * res
+            val dist = kotlin.math.hypot(dx, dy)
+            val dYaw = abs(PoseMath.angleDelta(angles[a.angleIdx], angles[b.angleIdx]))
+            return dist > 0.40 || dYaw > Math.toRadians(25.0)
+        }
 
         while (pq.isNotEmpty() && evaluated < maxEvaluations) {
             val node = pq.poll()
-            if (node.upperBound <= bestScore) break
+            // Keep exploring slightly below bestScore so we can observe a distinct second-best peak
+            if (node.upperBound <= bestScore - 0.12) break
             if (node.depth == 0) {
-                bestScore = node.upperBound
-                bestNode = node
+                if (node.upperBound > bestScore) {
+                    bestNode?.let { prev -> distinctLeaves.add(prev) }
+                    bestScore = node.upperBound
+                    bestNode = node
+                } else {
+                    distinctLeaves.add(node)
+                }
                 continue
             }
             val nextDepth = node.depth - 1
@@ -215,14 +233,19 @@ object BranchAndBoundMatcher2D {
                     if (cx !in xMin..xMax) continue
                     val score = evalBlock(cx, cy, node.angleIdx, nextDepth)
                     evaluated++
-                    if (score > bestScore) {
+                    if (score > bestScore - 0.12 && score >= minScore * 0.85) {
                         pq.add(SearchNode(cx, cy, node.angleIdx, nextDepth, score))
                     }
                 }
             }
         }
 
-        val winner = bestNode ?: return BranchAndBoundMatch(false, prior, bestScore, evaluated)
+        val winner = bestNode ?: return BranchAndBoundMatch(false, prior, bestScore, evaluated, 0.0)
+        for (leaf in distinctLeaves) {
+            if (isDistinctFrom(winner, leaf) && leaf.upperBound > secondBestScore) {
+                secondBestScore = leaf.upperBound
+            }
+        }
         val worldX = grid.originXM + (winner.xCell + 0.5) * res
         val worldY = grid.originYM + (winner.yCell + 0.5) * res
         return BranchAndBoundMatch(
@@ -230,6 +253,7 @@ object BranchAndBoundMatcher2D {
             pose = Pose2D(worldX, worldY, angles[winner.angleIdx]),
             score = bestScore,
             nodesEvaluated = evaluated,
+            secondBestScore = secondBestScore,
         )
     }
 }
@@ -520,6 +544,8 @@ class PoseGraphSlamBackend(
     val width: Int = 400,
     val height: Int = 400,
     val resolutionM: Double = OccupancyGrid.DEFAULT_RESOLUTION_M,
+    val originXM: Double = -(width / 2.0) * resolutionM,
+    val originYM: Double = -(height / 2.0) * resolutionM,
     val minKeyframeTranslationM: Double = 0.25,
     val minKeyframeYawRad: Double = Math.toRadians(20.0),
     val loopSearchRadiusM: Double = 2.0,
@@ -530,6 +556,47 @@ class PoseGraphSlamBackend(
     private val edges = ArrayList<PoseGraphEdge2D>()
     var loopClosureCount: Int = 0
         private set
+
+    /** Immutable snapshot for lock-free off-mutex loop detection & LM optimization. */
+    data class GraphSnapshot(
+        val width: Int,
+        val height: Int,
+        val resolutionM: Double,
+        val originXM: Double,
+        val originYM: Double,
+        val keyframes: List<SlamKeyframe2D>,
+        val edges: List<PoseGraphEdge2D>,
+        val loopSearchRadiusM: Double,
+        val minLoopNodeSeparation: Int,
+        val minLoopScore: Double,
+    )
+
+    fun snapshotGraph(): GraphSnapshot = GraphSnapshot(
+        width = width,
+        height = height,
+        resolutionM = resolutionM,
+        originXM = originXM,
+        originYM = originYM,
+        keyframes = keyframes.toList(),
+        edges = edges.toList(),
+        loopSearchRadiusM = loopSearchRadiusM,
+        minLoopNodeSeparation = minLoopNodeSeparation,
+        minLoopScore = minLoopScore,
+    )
+
+    fun applyOptimizationResult(
+        solvedPoses: List<Pose2D>,
+        newLoopEdge: PoseGraphEdge2D?,
+    ) {
+        if (newLoopEdge != null) {
+            edges.add(newLoopEdge)
+            loopClosureCount++
+        }
+        val limit = min(keyframes.size, solvedPoses.size)
+        for (i in 0 until limit) {
+            keyframes[i] = keyframes[i].copy(pose = solvedPoses[i])
+        }
+    }
 
     fun keyframeCount(): Int = keyframes.size
     fun edgeCount(): Int = edges.size
@@ -577,8 +644,8 @@ class PoseGraphSlamBackend(
             width = width,
             height = height,
             resolutionM = resolutionM,
-            originXM = -(width / 2.0) * resolutionM,
-            originYM = -(height / 2.0) * resolutionM,
+            originXM = originXM,
+            originYM = originYM,
         )
         val lo = max(0, anchorIdx - 3)
         val hi = min(keyframes.size - minLoopNodeSeparation - 1, anchorIdx + 3)
@@ -610,10 +677,62 @@ class PoseGraphSlamBackend(
 
     /** Replays all optimized keyframes into a clean [PersistenceOccupancyGrid] free of double walls. */
     fun rebuildPersistenceMap(config: PersistenceMapConfig = PersistenceMapConfig()): PersistenceOccupancyGrid {
-        val grid = PersistenceOccupancyGrid(width, height, resolutionM, config = config)
+        val grid = PersistenceOccupancyGrid(
+            width = width,
+            height = height,
+            resolutionM = resolutionM,
+            originXM = originXM,
+            originYM = originYM,
+            config = config,
+        )
         for (kf in keyframes) {
             grid.integrateBeams(kf.pose, kf.beams, highConfidenceLocked = true)
         }
         return grid
+    }
+
+    companion object {
+        /** Runs loop detection + LM optimization on a lock-free [GraphSnapshot]. */
+        fun solveSnapshot(snap: GraphSnapshot): Pair<PoseGraphSolveResult, PoseGraphEdge2D>? {
+            if (snap.keyframes.size <= snap.minLoopNodeSeparation) return null
+            val latest = snap.keyframes.last()
+            var anchorIdx = -1
+            var bestDist = Double.POSITIVE_INFINITY
+            for (i in 0 until snap.keyframes.size - snap.minLoopNodeSeparation) {
+                val d = PoseMath.distance(snap.keyframes[i].pose, latest.pose)
+                if (d <= snap.loopSearchRadiusM && d < bestDist) {
+                    bestDist = d
+                    anchorIdx = i
+                }
+            }
+            if (anchorIdx < 0) return null
+            val submap = OccupancyGrid(
+                width = snap.width,
+                height = snap.height,
+                resolutionM = snap.resolutionM,
+                originXM = snap.originXM,
+                originYM = snap.originYM,
+            )
+            val lo = max(0, anchorIdx - 3)
+            val hi = min(snap.keyframes.size - snap.minLoopNodeSeparation - 1, anchorIdx + 3)
+            for (k in lo..hi) {
+                submap.integrateBeams(snap.keyframes[k].pose, snap.keyframes[k].beams)
+            }
+            val pyramid = BranchAndBoundPyramid2D(submap, maxDepth = 3)
+            val match = BranchAndBoundMatcher2D.match(
+                beams = latest.beams,
+                pyramid = pyramid,
+                prior = latest.pose,
+                linearWindowM = 1.0,
+                angularWindowRad = Math.toRadians(30.0),
+                minScore = snap.minLoopScore,
+            )
+            if (!match.accepted) return null
+            val rel = PoseMath.compose(PoseMath.inverse(snap.keyframes[anchorIdx].pose), match.pose)
+            val loopEdge = PoseGraphEdge2D(anchorIdx, latest.id, rel, infoXY = 180.0, infoYaw = 320.0, isLoopClosure = true)
+            val allEdges = snap.edges + loopEdge
+            val solved = PoseGraph2DOptimizer.optimize(snap.keyframes.map { it.pose }, allEdges)
+            return solved to loopEdge
+        }
     }
 }

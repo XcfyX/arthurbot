@@ -55,7 +55,10 @@ class ElasticContactRecovery(
                 for (dx in -1..1) {
                     val gx = center.x + dx
                     val gy = center.y + dy
-                    if (grid.inBounds(gx, gy)) injected.add(GridCell(gx, gy))
+                    if (grid.inBounds(gx, gy)) {
+                        grid.markCellOccupied(gx, gy)
+                        injected.add(GridCell(gx, gy))
+                    }
                 }
             }
         }

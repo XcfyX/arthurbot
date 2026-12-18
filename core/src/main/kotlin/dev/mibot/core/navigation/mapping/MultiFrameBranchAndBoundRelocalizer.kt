@@ -46,7 +46,8 @@ data class TimedDeskewedSweep(
 class MultiFrameBranchAndBoundRelocalizer(
     private val minFusedBeams: Int = 18,
     private val minAcceptScore: Double = 0.50,
-    private val refiner: GaussNewtonScanMatcher = GaussNewtonScanMatcher(),
+    /** Minimum margin between best and distinct second-best peak to reject 180° symmetric corridors. */
+    private val minAmbiguityMargin: Double = 0.04,
 ) {
     private var cachedGrid: OccupancyGrid? = null
     private var cachedVersion: Long = -1L
@@ -115,15 +116,19 @@ class MultiFrameBranchAndBoundRelocalizer(
                 minScore = minAcceptScore,
             )
             if (localMatch.accepted) {
-                return RelocalizeResult(
-                    accepted = true,
-                    pose = localMatch.pose,
-                    score = localMatch.score,
-                    secondBestScore = 0.0,
-                    hitFraction = localMatch.score,
-                    reason = "OK_VISUAL_BNB",
-                    elapsedMs = elapsedMs(startNs),
-                )
+                val ambiguous = localMatch.secondBestScore > 0.0 &&
+                    (localMatch.score - localMatch.secondBestScore) < minAmbiguityMargin
+                if (!ambiguous) {
+                    return RelocalizeResult(
+                        accepted = true,
+                        pose = localMatch.pose,
+                        score = localMatch.score,
+                        secondBestScore = localMatch.secondBestScore,
+                        hitFraction = localMatch.score,
+                        reason = "OK_VISUAL_BNB",
+                        elapsedMs = elapsedMs(startNs),
+                    )
+                }
             }
         }
 
@@ -143,6 +148,20 @@ class MultiFrameBranchAndBoundRelocalizer(
                 accepted = false,
                 reason = "BNB_NO_MATCH",
                 score = globalMatch.score,
+                secondBestScore = globalMatch.secondBestScore,
+                elapsedMs = elapsedMs(startNs),
+            )
+        }
+        if (globalMatch.secondBestScore > 0.0 &&
+            (globalMatch.score - globalMatch.secondBestScore) < minAmbiguityMargin
+        ) {
+            return RelocalizeResult(
+                accepted = false,
+                pose = globalMatch.pose,
+                score = globalMatch.score,
+                secondBestScore = globalMatch.secondBestScore,
+                hitFraction = globalMatch.score,
+                reason = "AMBIGUOUS_SYMMETRY_PEAK",
                 elapsedMs = elapsedMs(startNs),
             )
         }
@@ -165,7 +184,7 @@ class MultiFrameBranchAndBoundRelocalizer(
             accepted = true,
             pose = bestPose,
             score = bestScore,
-            secondBestScore = 0.0,
+            secondBestScore = globalMatch.secondBestScore,
             hitFraction = bestScore,
             reason = "OK_GLOBAL_BNB",
             elapsedMs = elapsedMs(startNs),
