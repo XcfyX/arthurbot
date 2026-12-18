@@ -42,6 +42,20 @@ data class GaussNewtonLimits(
     val minInformationDet: Double = 1e-9,
     /** Pyramid levels: 2 means 10 cm then 5 cm on a 5 cm grid. */
     val pyramidLevels: Int = 2,
+    /**
+     * When true, if local Gauss-Newton ends with low mean wall-hit probability (indicating
+     * wheel slip / heading jump beyond ±8°), fall back to a bounded Branch-and-Bound search
+     * followed by fine Gauss-Newton polish to snap back onto the true walls.
+     */
+    val enableLocalSlipRecovery: Boolean = false,
+    /** Mean hit probability below which local BnB slip recovery is triggered. */
+    val slipRecoveryTriggerMeanProb: Double = 0.48,
+    /** Minimum native mean hit probability required to accept a slip-recovered pose. */
+    val minSlipRecoveryMeanProb: Double = 0.42,
+    /** Local linear search half-window (m) for wheel-slip recovery. */
+    val slipLinearWindowM: Double = 0.35,
+    /** Local angular search half-window (rad) for wheel-slip recovery. */
+    val slipAngularWindowRad: Double = Math.toRadians(35.0),
 )
 
 /**
@@ -79,6 +93,26 @@ class GaussNewtonScanMatcher(
     private var coarseWidth = 0
     private var coarseHeight = 0
     private var coarse = FloatArray(0)
+    private var cachedBnbGrid: OccupancyGrid? = null
+    private var cachedBnbVersion: Long = -1L
+    private var cachedBnbPyramid: BranchAndBoundPyramid2D? = null
+    private var totalRefines = 0
+    private var acceptedRefines = 0
+    private var slipRecoveries = 0
+    private var lastGain = 0.0
+    private var lastAccepted = false
+    private var lastMeanHitProb = Double.NaN
+
+    /** Runtime-tunable switch for local BnB slip recovery. */
+    @Volatile var enableLocalSlipRecoveryRuntime: Boolean = config.enableLocalSlipRecovery
+
+    /** Concise single-line telemetry summary for scan-matcher diagnostics. */
+    fun diagnosticsSummary(): String {
+        val acceptPct = if (totalRefines > 0) (acceptedRefines * 100) / totalRefines else 0
+        val gainStr = if (lastGain.isFinite()) String.format(java.util.Locale.ROOT, "%.2f", lastGain) else "0.00"
+        val hitStr = if (lastMeanHitProb.isFinite()) String.format(java.util.Locale.ROOT, "%.2f", lastMeanHitProb) else "-"
+        return "calls=$totalRefines accepted=$acceptedRefines(${acceptPct}%) lastAccepted=$lastAccepted lastGain=$gainStr slipRec=$slipRecoveries hitProb=$hitStr"
+    }
 
     override fun refine(
         prior: Pose2D,
@@ -86,8 +120,12 @@ class GaussNewtonScanMatcher(
         grid: OccupancyGrid,
         limits: ScanMatchLimits,
     ): PoseRefinement {
+        totalRefines++
         val minBins = max(limits.minValidBins, config.minValidBins)
         if (!sweep.hasRanges || sweep.validBins < minBins || !prior.isFinite) {
+            lastGain = 0.0
+            lastAccepted = false
+            lastMeanHitProb = Double.NaN
             return PoseRefinement(prior, 0.0, 0.0, accepted = false)
         }
         val beams = LidarSweepProcessor.extractBeams(
@@ -98,12 +136,19 @@ class GaussNewtonScanMatcher(
             filterFlyingPixels = filterFlyingPixels,
         ).filter { !it.truncated }
         if (beams.size < minBins) {
+            lastGain = 0.0
+            lastAccepted = false
+            lastMeanHitProb = Double.NaN
             return PoseRefinement(prior, 0.0, 0.0, accepted = false)
         }
         val native = NativeField(grid, config.evidenceEpsilon)
-        val priorScore = score(prior, beams, grid, native, grid.resolutionM)
+        val priorEval = evaluateScore(prior, beams, grid, native, grid.resolutionM)
+        val priorScore = priorEval.score
         if (!priorScore.isFinite()) {
-            return PoseRefinement(prior, priorScore, priorScore, accepted = false)
+            lastGain = 0.0
+            lastAccepted = false
+            lastMeanHitProb = Double.NaN
+            return PoseRefinement(prior, 0.0, 0.0, accepted = false, scoredEndpoints = priorEval.scored)
         }
 
         var current = prior
@@ -136,15 +181,96 @@ class GaussNewtonScanMatcher(
             remainingTranslation = (remainingTranslation - step.spentTranslation).coerceAtLeast(0.0)
             remainingYaw = (remainingYaw - step.spentYaw).coerceAtLeast(0.0)
         }
-        val finalScore = score(current, beams, grid, native, grid.resolutionM)
-        val gain = finalScore - priorScore
-        val ratio = if (priorScore > 0.0) gain / priorScore else 0.0
-        val accepted = finalScore.isFinite() && gain >= config.minAcceptGain && ratio >= config.minAcceptRatio
+        val finalEval = evaluateScore(current, beams, grid, native, grid.resolutionM)
+        val finalScore = finalEval.score
+        val finalMeanProb = if (finalEval.scored > 0 && finalScore.isFinite()) {
+            finalScore / finalEval.scored
+        } else {
+            Double.NaN
+        }
+
+        // Coarse-to-fine local Branch-and-Bound fallback when wheel slip pushes the prior
+        // outside Gauss-Newton's ±8° convergence basin (detected via low wall-hit probability).
+        if (
+            enableLocalSlipRecoveryRuntime &&
+            grid.mutationVersion >= 3L &&
+            finalEval.scored >= config.minScoredEndpoints &&
+            finalMeanProb.isFinite() &&
+            finalMeanProb < config.slipRecoveryTriggerMeanProb
+        ) {
+            val pyramid = bnbPyramidFor(grid)
+            val bnbMatch = BranchAndBoundMatcher2D.match(
+                beams = beams,
+                pyramid = pyramid,
+                prior = prior,
+                linearWindowM = config.slipLinearWindowM,
+                angularWindowRad = config.slipAngularWindowRad,
+                angularStepRad = Math.toRadians(2.0),
+                minScore = 0.35,
+                maxEvaluations = 18_000,
+            )
+            if (bnbMatch.accepted) {
+                val polished = descend(
+                    start = bnbMatch.pose,
+                    beams = beams,
+                    grid = grid,
+                    field = native,
+                    resolution = grid.resolutionM,
+                    budgetTranslation = config.maxTotalTranslationM * 0.5,
+                    budgetYaw = config.maxTotalYawRad * 0.5,
+                ).pose
+                val polishedEval = evaluateScore(polished, beams, grid, native, grid.resolutionM)
+                val bnbOnlyEval = evaluateScore(bnbMatch.pose, beams, grid, native, grid.resolutionM)
+                val chosenPose = if (polishedEval.score.isFinite() && polishedEval.score >= bnbOnlyEval.score) {
+                    polished
+                } else {
+                    bnbMatch.pose
+                }
+                val chosenEval = if (chosenPose === polished) polishedEval else bnbOnlyEval
+                val chosenMeanProb = if (chosenEval.scored > 0 && chosenEval.score.isFinite()) {
+                    chosenEval.score / chosenEval.scored
+                } else {
+                    Double.NaN
+                }
+                if (
+                    chosenEval.score.isFinite() &&
+                    chosenMeanProb.isFinite() &&
+                    chosenMeanProb >= config.minSlipRecoveryMeanProb &&
+                    chosenEval.score > finalScore + config.minAcceptGain
+                ) {
+                    acceptedRefines++
+                    slipRecoveries++
+                    lastGain = chosenEval.score - priorScore
+                    lastAccepted = true
+                    lastMeanHitProb = chosenMeanProb
+                    return PoseRefinement(
+                        pose = chosenPose,
+                        score = chosenEval.score,
+                        priorScore = priorScore,
+                        accepted = true,
+                        scoredEndpoints = chosenEval.scored,
+                        recoveredViaSlipSearch = true,
+                    )
+                }
+            }
+        }
+
+        val gain = if (finalScore.isFinite()) finalScore - priorScore else 0.0
+        val ratioOk = if (priorScore > 0.0) (gain / priorScore) >= config.minAcceptRatio else true
+        val accepted = finalScore.isFinite() && gain >= config.minAcceptGain && ratioOk
+        if (accepted) acceptedRefines++
+        lastGain = gain
+        lastAccepted = accepted
+        lastMeanHitProb = if (accepted) finalMeanProb else {
+            if (priorEval.scored > 0 && priorScore.isFinite()) priorScore / priorEval.scored else Double.NaN
+        }
         return PoseRefinement(
             pose = if (accepted) current else prior,
-            score = if (finalScore.isFinite()) finalScore else priorScore,
+            score = if (accepted && finalScore.isFinite()) finalScore else priorScore,
             priorScore = priorScore,
             accepted = accepted,
+            scoredEndpoints = if (accepted) finalEval.scored else priorEval.scored,
+            recoveredViaSlipSearch = false,
         )
     }
 
@@ -277,14 +403,16 @@ class GaussNewtonScanMatcher(
      * is the score reported to callers; the optimiser minimises `sum (1 - p)^2`,
      * which shares the same optimum for a fixed endpoint set.
      */
-    private fun score(
+    private data class ScoreEval(val score: Double, val scored: Int)
+
+    private fun evaluateScore(
         pose: Pose2D,
         beams: List<DeskewedBeam>,
         grid: OccupancyGrid,
         field: ProbabilityField,
         resolution: Double,
-    ): Double {
-        if (beams.isEmpty()) return Double.NEGATIVE_INFINITY
+    ): ScoreEval {
+        if (beams.isEmpty()) return ScoreEval(Double.NEGATIVE_INFINITY, 0)
         var total = 0.0
         var scored = 0
         for (beam in beams) {
@@ -293,7 +421,31 @@ class GaussNewtonScanMatcher(
             total += sample.probability
             scored++
         }
-        return if (scored < config.minScoredEndpoints) Double.NEGATIVE_INFINITY else total
+        return if (scored < config.minScoredEndpoints) {
+            ScoreEval(Double.NEGATIVE_INFINITY, scored)
+        } else {
+            ScoreEval(total, scored)
+        }
+    }
+
+    private fun score(
+        pose: Pose2D,
+        beams: List<DeskewedBeam>,
+        grid: OccupancyGrid,
+        field: ProbabilityField,
+        resolution: Double,
+    ): Double = evaluateScore(pose, beams, grid, field, resolution).score
+
+    private fun bnbPyramidFor(grid: OccupancyGrid): BranchAndBoundPyramid2D {
+        val existing = cachedBnbPyramid
+        if (existing != null && cachedBnbGrid === grid && cachedBnbVersion == grid.mutationVersion) {
+            return existing
+        }
+        val built = BranchAndBoundPyramid2D(grid, maxDepth = 3)
+        cachedBnbGrid = grid
+        cachedBnbVersion = grid.mutationVersion
+        cachedBnbPyramid = built
+        return built
     }
 
     /** Cached view of the grid at a pyramid stride (1 = native, 2 = 2x2 pooled). */

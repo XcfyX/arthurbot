@@ -58,11 +58,36 @@ class SweepMapper(
      * (within 1.5 cm / 1.5 deg), preventing log-odds saturation from jitter.
      */
     val maxStationarySweepsAtAnchor: Int = 0,
+    /**
+     * Optional 2D SE(2) EKF pose tracker. When provided, scan-match corrections are fused
+     * through its 3-DOF chi-square Mahalanobis gate before updating `map <- odom`.
+     */
+    val ekfPoseTracker: EkfPoseTracker2D? = null,
+    /**
+     * When true, refuses to paint sweeps onto [grid] if scan alignment against existing
+     * walls is poor (likely wheel slip) and local recovery failed, or if the EKF
+     * Mahalanobis gate rejected the pose jump. Prevents rotated double-wall ghosting.
+     */
+    val rejectMisalignedWrites: Boolean = false,
+    /** Minimum mean wall-hit probability [0..1] required to write an unrefined sweep onto an established grid. */
+    val minWriteMeanHitProb: Double = 0.35,
 ) {
     private var gateState = SweepGateState()
     private var poseAtMs: Long? = null
     private var anchorPose: Pose2D? = null
     private var stationarySweepsAtAnchor: Int = 0
+    private var lastEkfRawOdom: Pose2D? = null
+
+    /** Runtime-tunable alignment floor for rejecting misaligned writes. */
+    @Volatile var minWriteMeanHitProbRuntime: Double = minWriteMeanHitProb
+
+    /** Count of sweeps dropped before writing to the grid due to poor alignment or EKF outlier rejection. */
+    var misalignedDrops: Long = 0L
+        private set
+
+    /** Count of wheel-slip jumps recovered via coarse-to-fine local Branch-and-Bound search. */
+    var slipRecoveries: Long = 0L
+        private set
 
     /**
      * `map <- odom` residual accumulated from accepted scan matches. Null means
@@ -194,7 +219,48 @@ class SweepMapper(
         }
 
         val refinement = scanMatcher.refine(prior, sweep, grid, matchLimits)
-        val mappingPoseUsed = refinement?.pose ?: prior
+        val mappingPoseUsed: Pose2D = if (refinement.accepted) {
+            if (refinement.recoveredViaSlipSearch) {
+                slipRecoveries++
+                adoptSlipRecovery(refinement.pose, raw)
+                refinement.pose
+            } else {
+                val fused = adoptMatch(refinement.pose, raw)
+                if (!fused.accepted) {
+                    misalignedDrops++
+                    return record(SweepMapResult(
+                        accepted = false,
+                        reason = SweepDropReason.EKF_REJECTED,
+                        degraded = decision.degraded,
+                        pose = prior,
+                        restartedEpoch = restarted,
+                        poseRefinement = refinement,
+                        poseSource = poseSource,
+                    ))
+                }
+                fused.pose
+            }
+        } else {
+            val meanHit = refinement.meanHitProbability
+            val misaligned = rejectMisalignedWrites &&
+                grid.mutationVersion >= 3L &&
+                refinement.scoredEndpoints >= 8 &&
+                meanHit.isFinite() &&
+                meanHit < minWriteMeanHitProbRuntime
+            if (misaligned) {
+                misalignedDrops++
+                return record(SweepMapResult(
+                    accepted = false,
+                    reason = SweepDropReason.SCAN_MISALIGNED,
+                    degraded = decision.degraded,
+                    pose = prior,
+                    restartedEpoch = restarted,
+                    poseRefinement = refinement,
+                    poseSource = poseSource,
+                ))
+            }
+            prior
+        }
         val skipStationaryWrite = shouldSkipStationaryWrite(mappingPoseUsed)
         val stats = if (skipStationaryWrite) {
             MapUpdateStats()
@@ -209,9 +275,6 @@ class SweepMapper(
                 filterFlyingPixels = filterFlyingPixels,
             )
             grid.integrateBeams(mappingPoseUsed, beams)
-        }
-        if (refinement != null && refinement.accepted) {
-            adoptMatch(mappingPoseUsed, raw)
         }
         updateFusedKinematics(mappingPoseUsed, sweep.sweepAtMs)
         gateState = gateState.copy(
@@ -286,11 +349,47 @@ class SweepMapper(
         return refinement
     }
 
-    private fun adoptMatch(observedMap: Pose2D, rawOdom: Pose2D) {
-        if (!poseCorrectionEnabled) return
-        val correction = PoseMath.compose(observedMap, PoseMath.inverse(rawOdom))
+    private data class AdoptOutcome(val accepted: Boolean, val pose: Pose2D)
+
+    /**
+     * Folds an accepted scan match back into `map <- odom` and returns the EKF-fused pose
+     * (or `accepted = false` if the EKF Mahalanobis gate rejected an outlier jump).
+     */
+    private fun adoptMatch(observedMap: Pose2D, rawOdom: Pose2D): AdoptOutcome {
+        if (!poseCorrectionEnabled) return AdoptOutcome(true, observedMap)
+        val effectiveMapPose = if (ekfPoseTracker != null) {
+            val prevRaw = lastEkfRawOdom
+            if (prevRaw == null) {
+                ekfPoseTracker.reset(observedMap)
+                lastEkfRawOdom = rawOdom
+                observedMap
+            } else {
+                ekfPoseTracker.predictFromOdomDelta(prevRaw, rawOdom)
+                lastEkfRawOdom = rawOdom
+                val fused = ekfPoseTracker.updatePoseMeasurement(observedMap)
+                if (!fused.accepted) return AdoptOutcome(false, observedMap)
+                fused.pose
+            }
+        } else {
+            observedMap
+        }
+        val correction = PoseMath.compose(effectiveMapPose, PoseMath.inverse(rawOdom))
+        if (!correction.isFinite) return AdoptOutcome(true, effectiveMapPose)
+        mapFromOdom = correction
+        return AdoptOutcome(true, effectiveMapPose)
+    }
+
+    /**
+     * Adopts a verified coarse-to-fine local Branch-and-Bound slip recovery pose,
+     * resetting the EKF baseline so legitimate slip jumps are not rejected by chi-square gating.
+     */
+    private fun adoptSlipRecovery(recoveredMap: Pose2D, rawOdom: Pose2D) {
+        if (!poseCorrectionEnabled || !recoveredMap.isFinite || !rawOdom.isFinite) return
+        val correction = PoseMath.compose(recoveredMap, PoseMath.inverse(rawOdom))
         if (!correction.isFinite) return
         mapFromOdom = correction
+        ekfPoseTracker?.reset(recoveredMap)
+        lastEkfRawOdom = rawOdom
     }
 
     /**
@@ -368,6 +467,10 @@ class SweepMapper(
         lastFusedAtMs = null
         anchorPose = null
         stationarySweepsAtAnchor = 0
+        lastEkfRawOdom = null
+        ekfPoseTracker?.reset(Pose2D.IDENTITY)
+        misalignedDrops = 0L
+        slipRecoveries = 0L
     }
 
     private fun shouldSkipStationaryWrite(pose: Pose2D): Boolean {

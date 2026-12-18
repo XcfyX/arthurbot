@@ -18,6 +18,10 @@ enum class SweepDropReason {
     SESSION_CHANGED,
     /** The pose is outside the grid, so the sweep could not write a single cell. */
     POSE_OUT_OF_BOUNDS,
+    /** Scan alignment against existing walls was poor (likely wheel slip) and local recovery failed. */
+    SCAN_MISALIGNED,
+    /** EKF Mahalanobis outlier gate rejected the scan-match pose jump. */
+    EKF_REJECTED,
 }
 
 /** Epoch/freshness bookkeeping the gate needs from the mapper. */

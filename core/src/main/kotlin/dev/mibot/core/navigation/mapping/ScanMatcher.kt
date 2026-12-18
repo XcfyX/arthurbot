@@ -29,7 +29,15 @@ data class PoseRefinement(
     val score: Double,
     val priorScore: Double,
     val accepted: Boolean,
-)
+    /** Number of sweep endpoints that landed on known map cells during scoring. */
+    val scoredEndpoints: Int = 0,
+    /** True when the pose was recovered from a large wheel-slip jump via local Branch-and-Bound search. */
+    val recoveredViaSlipSearch: Boolean = false,
+) {
+    /** Mean occupancy probability [0..1] across endpoints that landed on mapped cells, or NaN if none. */
+    val meanHitProbability: Double
+        get() = if (scoredEndpoints > 0 && score.isFinite()) score / scoredEndpoints else Double.NaN
+}
 
 /** No refinement: every sweep is mapped at the odometry pose. */
 object IdentityScanMatcher : ScanMatcher {
