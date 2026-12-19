@@ -4,6 +4,14 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [Unreleased] - 2026-12-19
 
+### Added (Batch 13: Relocalization Confidence Gate & Narrow-Corridor Escape Advisor)
+- **Hysteresis Relocalization Lock & Kidnapped-Robot Detector** (`core/.../mapping/RelocalizationConfidenceGate.kt`, `RelocalizationConfidenceGateTest.kt`):
+  - Added `RelocalizationConfidenceGate` requiring `minConsecutiveLockFrames = 3` spatially consistent hypotheses before entering `LOCKED`, resetting on symmetric-room jumps, wrapping yaw cleanly across `±π`, detecting drift/kidnapped jumps (`DRIFTED` / `LOST`), and failing closed on stale or non-finite inputs.
+- **8-Sector Differential-Drive Escape Advisor** (`core/.../planning/LidarCorridorEscapeAdvisor.kt`, `LidarCorridorEscapeAdvisorTest.kt`):
+  - Added read-only `LidarCorridorEscapeAdvisor` classifying 8 FM1828 sectors into `CLEAR_NO_ESCAPE`, `ROTATE_IN_PLACE_TO_OPEN`, `BACK_OUT_THEN_TURN` (`8–16 cm` conservative backoff), or `TRAPPED_HOLD_STOP`.
+- **Documentation**:
+  - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), `README.md`, and `README_EN.md`.
+
 ### Added (Batch 12: Thermal & Power Safety Governor)
 - **Unified Phone + Chassis Thermal & Power Safety Governor** (`core/.../safety/ThermalPowerSafetyGovernor.kt`, `ThermalPowerSafetyGovernorTest.kt`):
   - Added `ThermalPowerSafetyGovernor` enforcing fail-closed motor locking on external ESTOP, non-finite temperature readings, critical thermal/battery faults, and active charging (`CHARGING_DESKTOP_ONLY`).
