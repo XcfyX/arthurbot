@@ -15,11 +15,11 @@ class TailscaleConfigTest {
     }
 
     @Test fun `a tailscale ipv4 and an optional port are accepted`() {
-        assertEquals("100.87.136.10", (TailscaleValidation.validateHost("100.87.136.10") as FieldResult.Ok).value)
-        assertEquals("100.87.136.10:8080",
-            (TailscaleValidation.validateHost("100.87.136.10:8080") as FieldResult.Ok).value)
-        assertTrue(TailscaleValidation.validateHost("100.87.136.10:0") is FieldResult.Invalid)
-        assertTrue(TailscaleValidation.validateHost("100.87.136.10:70000") is FieldResult.Invalid)
+        assertEquals("100.64.0.10", (TailscaleValidation.validateHost("100.64.0.10") as FieldResult.Ok).value)
+        assertEquals("100.64.0.10:8080",
+            (TailscaleValidation.validateHost("100.64.0.10:8080") as FieldResult.Ok).value)
+        assertTrue(TailscaleValidation.validateHost("100.64.0.10:0") is FieldResult.Invalid)
+        assertTrue(TailscaleValidation.validateHost("100.64.0.10:70000") is FieldResult.Invalid)
     }
 
     @Test fun `an octet above 255 is refused`() {

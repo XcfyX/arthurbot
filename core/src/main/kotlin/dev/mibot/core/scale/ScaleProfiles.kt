@@ -45,10 +45,10 @@ object ScaleProfiles {
           "schema": "afu-scale-profiles/v1",
           "unit": "kg",
           "members": [
-            {"user_id":"owner","display_name":"陈","sex":"male","birth_year":2004,"height_cm":174,
-             "auto_match":{"weight_min":66.0,"weight_max":74.0,"imp1_min":380,"imp1_max":620},"note":"主用户"},
-            {"user_id":"member_b","display_name":"室友","sex":"female","birth_year":2002,"height_cm":163,
-             "auto_match":{"weight_min":73.0,"weight_max":81.0,"imp1_min":420,"imp1_max":700},"note":"成员"}
+            {"user_id":"owner","display_name":"Owner","sex":"male","birth_year":1995,"height_cm":175,
+             "auto_match":{"weight_min":60.0,"weight_max":75.0,"imp1_min":380,"imp1_max":620},"note":"Primary profile (example)"},
+            {"user_id":"member_b","display_name":"Member B","sex":"female","birth_year":1996,"height_cm":165,
+             "auto_match":{"weight_min":48.0,"weight_max":62.0,"imp1_min":420,"imp1_max":700},"note":"Secondary profile (example)"}
           ]
         }
     """.trimIndent()

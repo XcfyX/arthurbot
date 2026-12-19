@@ -9,14 +9,14 @@ import org.junit.Test
 /** A Tailscale IP does not appear in mDNS; manual Host connection must accept its URL. */
 class RemoteHostAddressTest {
     @Test fun acceptsTailscaleIpAndSavedHostUrl() {
-        assertEquals("http://100.87.136.10:18312", RemoteHostAddress.normalize("100.87.136.10:18312"))
-        assertEquals("http://100.87.136.10:18312", RemoteHostAddress.normalize(" http://100.87.136.10:18312/ "))
-        assertEquals("http://100.87.136.10:18312", RemoteHostAddress.normalize("100.87.136.10"))
+        assertEquals("http://100.64.0.10:18312", RemoteHostAddress.normalize("100.64.0.10:18312"))
+        assertEquals("http://100.64.0.10:18312", RemoteHostAddress.normalize(" http://100.64.0.10:18312/ "))
+        assertEquals("http://100.64.0.10:18312", RemoteHostAddress.normalize("100.64.0.10"))
     }
 
     @Test fun acceptsCopiedHealthUrlWithoutLeakingThePath() {
-        assertEquals("http://100.87.136.10:18312",
-            RemoteHostAddress.normalize("http://100.87.136.10:18312/api/v1/health"))
+        assertEquals("http://100.64.0.10:18312",
+            RemoteHostAddress.normalize("http://100.64.0.10:18312/api/v1/health"))
     }
 
     @Test fun supportsIpv6AndMagicDnsHostNames() {
@@ -27,11 +27,11 @@ class RemoteHostAddressTest {
 
     @Test fun rejectsUnexpectedPathsSchemesCredentialsAndQueries() {
         listOf(
-            "", "ftp://100.87.136.10:18312", "https://100.87.136.10:18312",
-            "http://user:pass@100.87.136.10:18312",
-            "http://100.87.136.10:18312/api/v1/command",
-            "100.87.136.10:18312/?token=secret",
-            "100.87.136.10:18312/#section",
+            "", "ftp://100.64.0.10:18312", "https://100.64.0.10:18312",
+            "http://user:pass@100.64.0.10:18312",
+            "http://100.64.0.10:18312/api/v1/command",
+            "100.64.0.10:18312/?token=secret",
+            "100.64.0.10:18312/#section",
             "not a host", "http://",
         ).forEach { assertNull(it, RemoteHostAddress.normalize(it)) }
     }
@@ -54,7 +54,7 @@ class RemoteHostAddressTest {
 
     @Test fun keepsTailscaleRfc1918MdnsAndSingleLabelNames() {
         listOf(
-            "100.87.136.10:18312",
+            "100.64.0.10:18312",
             "10.1.2.3:18312",
             "172.16.1.2:18312",
             "192.168.1.5:18312",

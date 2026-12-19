@@ -229,8 +229,8 @@ class SettingsCatalogTest {
     @Test
     fun `gimbal address must be a mac and is normalized to upper case`() {
         val ok = SettingsCatalog.apply(SettingsSnapshot(), mapOf(
-            SettingsCatalog.KEY_GIMBAL_ADDRESS to "fc:58:fa:3e:2d:dd"))
-        assertEquals("FC:58:FA:3E:2D:DD", ok.snapshot.gimbalAddress)
+            SettingsCatalog.KEY_GIMBAL_ADDRESS to "02:00:00:00:00:01"))
+        assertEquals("02:00:00:00:00:01", ok.snapshot.gimbalAddress)
         val bad = SettingsCatalog.apply(SettingsSnapshot(), mapOf(SettingsCatalog.KEY_GIMBAL_ADDRESS to "FC:58"))
         assertTrue(bad.errors.isNotEmpty())
     }

@@ -28,7 +28,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * 飞利浦 DLK35102 蓝牙全景云台（广播名 TL-6A_201810000000）。
+ * 飞利浦 DLK35102 蓝牙全景云台（广播名格式示例 `TL-6A_XXXXXXXXXXXX`）。
  *
  * 协议是从 MoisPano v1.1.8 的 `libcorenew.so`
  * (`Java_com_dermandar_dmd_lib_VRkitRotatorManager_sendCommand`, arm64 va=0xb2f4c)
@@ -520,11 +520,10 @@ class PhilipsGimbalController(
         private const val TAG = "MiBotGimbal"
 
         /**
-         * 实测设备：`FC:58:FA:3E:2D:DD`，广播名 `TL-6A_201810000000`，
-         * OUI `FC:58:FA`（Shen Zhen Shi Xin Zhong Xin）。
-         * 固件身份串：厂商 `JZG_LXJ`、硬件 `SM-1`、固件/软件 `01.1`。
+         * 默认占位地址（请在本地设置中填写你实测云台的蓝牙 MAC 地址）。
+         * 协议参考机型：Philips DLK35102（硬件 `SM-1`，固件 `01.1`）。
          */
-        const val DEFAULT_ADDRESS = "FC:58:FA:3E:2D:DD"
+        const val DEFAULT_ADDRESS = "02:00:00:00:00:00"
 
         val SERVICE_UUID: UUID = UUID.fromString("00001910-0000-1000-8000-00805F9B34FB")
         val CHAR_WRITE_UUID: UUID = UUID.fromString("0000FFF1-0000-1000-8000-00805F9B34FB")

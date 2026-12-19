@@ -312,12 +312,12 @@ class RemoteConfigRoutesTest {
     fun `tailscale wins when both a tunnel and a LAN address are online`() {
         val faces = listOf(
             NetworkFace("wlan0", listOf("192.168.1.23")),
-            NetworkFace("tailscale0", listOf("100.87.136.10")),
+            NetworkFace("tailscale0", listOf("100.64.0.10")),
         )
         val selected = IpSelection.select(faces)
         assertEquals(2, selected.size)
         assertTrue(selected[0].isTailscale)
-        assertEquals("100.87.136.10", selected[0].host)
+        assertEquals("100.64.0.10", selected[0].host)
         assertEquals("192.168.1.23", selected[1].host)
         assertEquals("[Tailscale]", selected[0].label)
         assertEquals("[局域网]", selected[1].label)

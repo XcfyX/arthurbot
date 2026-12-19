@@ -8,9 +8,9 @@ import org.junit.Test
 class EspHotspotSubnetTest {
     @Test fun hotspotSubnetDoesNotConfuseCellularOrOtherWifiIps() {
         val subnet = EspHotspotSubnet("192.168.137.1", 24)
-        assertTrue(subnet.contains("192.168.137.183"))
-        assertFalse(subnet.contains("192.168.1.183"))
-        assertFalse(subnet.contains("100.87.136.10")) // Tailscale VPN
+        assertTrue(subnet.contains("192.168.137.42"))
+        assertFalse(subnet.contains("192.168.1.42"))
+        assertFalse(subnet.contains("100.64.0.10")) // Tailscale VPN
     }
 
     @Test fun apCandidateScanStaysInSubnetAndNeverScansGateway() {
@@ -20,7 +20,7 @@ class EspHotspotSubnetTest {
         assertFalse(candidates.contains("192.168.137.1"))
         assertFalse(candidates.contains("192.168.137.0"))
         assertFalse(candidates.contains("192.168.137.255"))
-        assertTrue(candidates.contains("192.168.137.183"))
+        assertTrue(candidates.contains("192.168.137.42"))
     }
 
     @Test fun supportsSmallerTetherSubnetsWithoutEscapingThem() {
@@ -57,7 +57,7 @@ class EspHotspotSubnetTest {
             HotspotInterfaceAddress("eth0", isUp = true, isLoopback = false,
                 address = "10.0.0.5", prefixLength = 24),
             HotspotInterfaceAddress("rmnet0", isUp = true, isLoopback = false,
-                address = "100.87.136.10", prefixLength = 24),
+                address = "100.64.0.10", prefixLength = 24),
         ), setOf("wlan0")))
         assertFalse(EspHotspotInterfacePolicy.isHotspotCandidate("eth0", setOf("wlan0")))
         assertFalse(EspHotspotInterfacePolicy.isHotspotCandidate("wlan0", setOf("wlan0")))
