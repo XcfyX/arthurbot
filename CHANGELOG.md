@@ -2,6 +2,16 @@
 
 All notable changes to **ArthurBot** are documented in this file.
 
+## [Unreleased] - 2026-12-19
+
+### Added (Batch 12: Thermal & Power Safety Governor)
+- **Unified Phone + Chassis Thermal & Power Safety Governor** (`core/.../safety/ThermalPowerSafetyGovernor.kt`, `ThermalPowerSafetyGovernorTest.kt`):
+  - Added `ThermalPowerSafetyGovernor` enforcing fail-closed motor locking on external ESTOP, non-finite temperature readings, critical thermal/battery faults, and active charging (`CHARGING_DESKTOP_ONLY`).
+  - Added hysteresis latches for thermal throttle (`42°C`/`40°C`), critical halt (`46°C`/`44°C`), and low-power return-home conservation (`<= 20%` phone or `<= 10.8V` chassis with `+3%` / `+0.25V` hysteresis), plus transition-only remote alert flags (`shouldNotifyWechat`).
+  - Added 8 unit tests in `ThermalPowerSafetyGovernorTest.kt` covering nominal operation, charging lock, ESTOP override, hysteresis, transition-only alerts, return-home-to-cutoff, `NaN` fail-closed, and `reset()`.
+- **Documentation**:
+  - Updated [`docs/POWER_AND_DOCKING.md`](docs/POWER_AND_DOCKING.md), `README.md`, and `README_EN.md`.
+
 ## [Unreleased] - 2026-12-18
 
 ### Added (Batch 11: NavigationController SLAM v2 Runtime Wiring & E2E Test)

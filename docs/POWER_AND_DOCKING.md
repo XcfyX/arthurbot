@@ -42,12 +42,29 @@
 
 ---
 
-## 3. 单元测试覆盖
+## 3. 温控与电源协同安全状态机（`ThermalPowerSafetyGovernor.kt`）
+
+为防止高温运行、充电拖拽或低电失控造成硬件风险，`ThermalPowerSafetyGovernor` 统一仲裁手机与底盘 3S 电池的温控、电量、充电状态及外部急停信号，输出确定性安全模式（`PowerThermalMode`）：
+
+| 运行模式 | 触发条件（含迟滞防抖） | 电机使能 / 限速 | 视觉采集 |
+| :--- | :--- | :---: | :---: |
+| `CRITICAL_HALT` | 外部急停、`NaN/Inf` 异常温度、手机 `>= 46.0°C`（回落 `<= 44.0°C` 解除）、手机 `<= 10%` 或底盘 `<= 10.2V` | 锁定（`0.0`） | 暂停（倍率 `4`） |
+| `CHARGING_DESKTOP_ONLY` | 接入充电中（未触发严重故障时） | 锁定（`0.0`，防拉扯线缆） | 保持（限频时倍率 `2`） |
+| `RETURN_HOME_CONSERVE` | 手机 `<= 20%` 或底盘 `<= 10.8V`（恢复需 `+3%` / `+0.25V` 迟滞） | 允许（`0.60`，置位 `mustReturnHome`） | 暂停（倍率 `3`） |
+| `THERMAL_THROTTLE` | 手机 `>= 42.0°C`（回落 `<= 40.0°C` 解除） | 允许（`0.65`） | 保持（倍率 `2`） |
+| `NOMINAL` | 全部指标正常 | 允许（`1.0`） | 正常（倍率 `1`） |
+
+远端告警标记（`shouldNotifyWechat`）仅在关键状态迁移时置位一次，避免重复状态刷屏；`reset()` 可重置全部锁存迟滞标志。
+
+---
+
+## 4. 单元测试覆盖
 
 上述策略均位于纯 JVM `:core` 模块，可在无实体硬件环境下运行单元测试验证：
 
 - `core/src/test/kotlin/dev/mibot/core/safety/DualBatteryPowerGovernorTest.kt`：覆盖离桩断 USB、60%/85% 补电迟滞、10s 瞬态压降过滤、双低触发回充、回充过程保电、在桩旁路及 `12.55V / <=0.28A / 180s` 实车静态尾流判满离桩，以及健康母线电压下屏蔽库仑计 SoC 漂移误报。
 - `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt`：覆盖原地重定位优先、前行/转向交替探索、受阻避让转向以及急停/抱起/低电即时中止。
+- `core/src/test/kotlin/dev/mibot/core/safety/ThermalPowerSafetyGovernorTest.kt`：覆盖正常态、充电锁电机、急停最高优先级、高温迟滞防抖、极端高温/低电停机与仅迁移告警、`NaN` 温度 fail-closed 及 `reset()` 重置。
 
 ```bash
 ./gradlew :core:test

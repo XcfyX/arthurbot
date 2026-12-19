@@ -201,7 +201,7 @@
 - **死人开关防误重启（`MotionHandoff`）**：按住控制时遇到 STOP、故障或固件重启，即使故障解除，不松手重新按绝不突然前冲。
 - **250ms 固件租约看门狗（`CountGoalDriver` / `CountGoalTask`）**：每条有限距离运动帧都绑定固件时钟绝对过期时间，断连或丢包自动刹停并如实上报 `LOST / FEEDBACK_STALE`。
 - **自主闭环与异常回滚（`AutonomousLoop`）**：严格按 `Sense → Plan → Act → Observe` 推进，每一步都过 `SafetyGate`，停滞或执行异常自动下发回滚 `STOP`。
-- **双电池协同电源治理（`DualBatteryPowerGovernor`）**：统筹手机与 3S 锂电池充放电与旁路稳供（离桩 60%/85% 补电迟滞、10s 低压去抖、在桩 CV 尾流 `12.55V / ≤0.28A / 180s` 判满自动离桩与库仑计 SoC 漂移防护，详见 [`docs/POWER_AND_DOCKING.md`](docs/POWER_AND_DOCKING.md)）。
+- **双电池与温控协同电源治理（`DualBatteryPowerGovernor` / `ThermalPowerSafetyGovernor`）**：统筹手机与 3S 锂电池充放电与旁路稳供（离桩 60%/85% 补电迟滞、10s 低压去抖、在桩 CV 尾流 `12.55V / ≤0.28A / 180s` 判满自动离桩与库仑计 SoC 漂移防护），并统一仲裁手机温度、电量、充电锁轮（`CHARGING_DESKTOP_ONLY`）与急停 fail-closed 保护（详见 [`docs/POWER_AND_DOCKING.md`](docs/POWER_AND_DOCKING.md)）。
 
 | 目录 / 模块 | 说明 |
 | :--- | :--- |
