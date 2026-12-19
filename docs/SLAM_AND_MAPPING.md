@@ -131,6 +131,10 @@
 - **重定位置信门控（`RelocalizationConfidenceGate.kt`）**：采用迟滞状态机（`UNINITIALIZED` → `ACQUIRING` → `LOCKED` → `DRIFTED` → `LOST`），要求连续 `minConsecutiveLockFrames = 3` 帧空间一致的高置信假设才进入 `LOCKED` 态，拦截对称房间误锁与「绑架机器人」位姿跳变；匹配超时（默认 `3000ms`）或非有限读数自动 fail-closed（`requiresNavigationPause = true`）。
 - **8 扇区差速窄走廊脱困顾问（`LidarCorridorEscapeAdvisor.kt`）**：面向 20×15cm 差速底盘只读分析 FM1828 8 扇区最小净空，按「通畅免脱困（`CLEAR_NO_ESCAPE`）→ 净空充足原地转向最宽扇区（`ROTATE_IN_PLACE_TO_OPEN`）→ 贴障窄角先短距保守倒车 `8–16cm` 再转向（`BACK_OUT_THEN_TURN`）→ 全向围死保持停机（`TRAPPED_HOLD_STOP`）」输出确定性建议。
 
+### 8.5 边界通道净空综合评分器（Batch 14）
+
+- **通道宽度与信息增益复合评分（`FrontierPassageClearanceScorer.kt`）**：面向 20×15cm 差速底盘，在候选边界点沿 4 对正交/对角轴（`0°/180°`、`45°/225°`、`90°/270°`、`135°/315°`）探测最小通行宽度，优先选择宽敞门洞与走廊，并对窄于 `minComfortableCorridorM = 0.36m` 的缝隙施加惩罚（`tightPassagePenalty = 2.5`）；同时防御 `NaN/Inf` 分数、越界及占障中心格。
+
 ## 9. 单元测试覆盖
 
 核心算法逻辑由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamUpgradeRegressionTest.kt` 覆盖验证，包含：
@@ -142,7 +146,7 @@
 - 静止驻留写入上限；
 - 薄墙粗尺度高斯-牛顿匹配与多帧重定位消歧。
 
-视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）；失位探索重定位策略由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt` 覆盖验证；连续局部追踪与只改位姿创新门控由 `core/src/test/kotlin/dev/mibot/core/navigation/NavigationStabilityHardeningTest.kt` 覆盖验证；连续路径追踪、弹性碰障恢复与窄通道分级膨胀由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RppAndElasticRecoveryTest.kt` 覆盖验证；SLAM v2 持久地图、分支定界回环、EKF 马氏门控及云台视觉偏航补偿由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamV2ArchitectureTest.kt` 覆盖验证；车轮打滑局部 BnB 恢复与极端打滑禁写保护由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamSlipProtectionTest.kt` 覆盖验证。 重定位置信门控（对称房间跳变重置、±π 角度环绕、绑架降级与超时）由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/RelocalizationConfidenceGateTest.kt` 覆盖验证；差速窄走廊 8 扇区脱困决策由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/LidarCorridorEscapeAdvisorTest.kt` 覆盖验证。
+视觉关键帧与防投毒门控由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/VisualRelocalizationTest.kt` 覆盖验证（全黑拒识、地面 35% 杂物抗干扰、偏航偏移检索、JSON 往返与对称走廊漂移拦截）；失位探索重定位策略由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RelocalizationRoamPolicyTest.kt` 覆盖验证；连续局部追踪与只改位姿创新门控由 `core/src/test/kotlin/dev/mibot/core/navigation/NavigationStabilityHardeningTest.kt` 覆盖验证；连续路径追踪、弹性碰障恢复与窄通道分级膨胀由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/RppAndElasticRecoveryTest.kt` 覆盖验证；SLAM v2 持久地图、分支定界回环、EKF 马氏门控及云台视觉偏航补偿由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamV2ArchitectureTest.kt` 覆盖验证；车轮打滑局部 BnB 恢复与极端打滑禁写保护由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/SlamSlipProtectionTest.kt` 覆盖验证。 重定位置信门控（对称房间跳变重置、±π 角度环绕、绑架降级与超时）由 `core/src/test/kotlin/dev/mibot/core/navigation/mapping/RelocalizationConfidenceGateTest.kt` 覆盖验证；差速窄走廊 8 扇区脱困决策由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/LidarCorridorEscapeAdvisorTest.kt` 覆盖验证。 边界通道净空综合评分（宽门洞优先于窄缝、过滤 `NaN` 与越界/占障中心）由 `core/src/test/kotlin/dev/mibot/core/navigation/planning/FrontierPassageClearanceScorerTest.kt` 覆盖验证。
 
 可通过以下命令在纯 JVM 环境下运行全部核心测试（无需连接实体硬件）：
 

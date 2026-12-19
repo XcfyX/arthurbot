@@ -4,6 +4,13 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [Unreleased] - 2026-12-19
 
+### Added (Batch 14: Frontier Passage Clearance Scorer)
+- **Passage-Width & Information-Gain Frontier Scorer** (`core/.../planning/FrontierPassageClearanceScorer.kt`, `FrontierPassageClearanceScorerTest.kt`):
+  - Added `FrontierPassageClearanceScorer` measuring minimum opposing-axis corridor width across 4 axis pairs (`0°/45°/90°/135°`), penalizing tight gaps narrower than `0.36 m` (`tightPassagePenalty = 2.5`), using `GridCellState.OCCUPIED`, and guarding against `NaN`/non-finite scores plus occupied or out-of-bounds centers.
+  - Added unit tests covering wide-doorway preference over narrow slits and `NaN`/occupied/out-of-bounds guards.
+- **Documentation**:
+  - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), `README.md`, and `README_EN.md`.
+
 ### Added (Batch 13: Relocalization Confidence Gate & Narrow-Corridor Escape Advisor)
 - **Hysteresis Relocalization Lock & Kidnapped-Robot Detector** (`core/.../mapping/RelocalizationConfidenceGate.kt`, `RelocalizationConfidenceGateTest.kt`):
   - Added `RelocalizationConfidenceGate` requiring `minConsecutiveLockFrames = 3` spatially consistent hypotheses before entering `LOCKED`, resetting on symmetric-room jumps, wrapping yaw cleanly across `±π`, detecting drift/kidnapped jumps (`DRIFTED` / `LOST`), and failing closed on stale or non-finite inputs.
