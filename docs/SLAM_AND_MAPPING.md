@@ -95,7 +95,7 @@
 
 ---
 
-## 8. SLAM v2 核心组件（Batch 8）
+## 8. SLAM v2 核心组件
 
 为支持无贴纸长周期建图与全局闭环消漂，`:core` 新增以下纯 JVM SLAM v2 组件：
 
@@ -104,20 +104,20 @@
 - **多分辨率分支定界与位姿图回环（`SubmapAndPoseGraphSlam.kt`）**：实现 `BranchAndBoundPyramid2D` / `BranchAndBoundMatcher2D` 全局粗到精相关扫描匹配，以及带 Huber 鲁棒核的 `PoseGraph2DOptimizer`（SE(2) Levenberg-Marquardt）；`PoseGraphSlamBackend` 按空间间隔收集关键帧、检测回环并重建无重影地图。
 - **多帧分支定界重定位与云台偏航补偿（`MultiFrameBranchAndBoundRelocalizer.kt`、`VisualKeyframeIndex.kt`）**：将最近 2–5 帧去畸变扫帧融合至最新车体系，结合结构墙层与可选的云台偏航补偿视觉先验（`cameraYawRad - gimbalYawRad`）完成重定位。
 
-### 8.1 车轮打滑防重影保护（Batch 9）
+### 8.1 车轮打滑防重影保护
 
 为防止室内光滑地面打滑导致航向跳变并将旋转重影墙体写入底图，`:core` 在扫描匹配与入图闸门中增加了三层防护：
 
 - **本地分支定界打滑恢复（`GaussNewtonScanMatcher.kt`、`ScanMatcher.kt`）**：`PoseRefinement` 新增 `scoredEndpoints`、`recoveredViaSlipSearch` 与 `meanHitProbability`。当局部高斯-牛顿收敛后的平均击中概率低于 `slipRecoveryTriggerMeanProb = 0.48`（超出 `±8°` 收敛盆地）且启用 `enableLocalSlipRecovery` 时，自动在 `±0.35m / ±35°` 窗口内触发缓存的 `BranchAndBoundPyramid2D` 粗到精搜索并接高斯-牛顿精修。
 - **EKF 马氏门控与错配禁写闸门（`SweepMapper.kt`、`SweepGate.kt`）**：`SweepMapper` 接入可选 `ekfPoseTracker: EkfPoseTracker2D?` 与 `rejectMisalignedWrites`；普通匹配通过 EKF 卡方门限校验（异常置 `SweepDropReason.EKF_REJECTED`），已恢复打滑位姿则通过 `adoptSlipRecovery` 重置 EKF 基准避免误拒；未通过局部恢复且平均击中概率低于 `minWriteMeanHitProb = 0.35` 的扫帧在写入栅格前直接丢弃（`SweepDropReason.SCAN_MISALIGNED`）。
 
-### 8.2 P0/P1 审计加固：对称峰值消歧、无锁回环快照与障碍写回（Batch 10）
+### 8.2 审计加固：对称峰值消歧、无锁回环快照与障碍写回
 
 - **对称走廊歧义拒识（`SubmapAndPoseGraphSlam.kt`、`MultiFrameBranchAndBoundRelocalizer.kt`）**：`BranchAndBoundMatcher2D` 跟踪与主峰相距 `> 0.40 m` 或 `> 25°` 的次优独立峰值（`secondBestScore`）；`MultiFrameBranchAndBoundRelocalizer` 通过 `minAmbiguityMargin = 0.04` 拒绝 180° 对称走廊误锁定（返回 `AMBIGUOUS_SYMMETRY_PEAK`）。
 - **无锁位姿图优化与自定义原点（`SubmapAndPoseGraphSlam.kt`）**：`PoseGraphSlamBackend` 支持传入自定义 `originXM` / `originYM`，并提供 `snapshotGraph()`、`PoseGraphSlamBackend.solveSnapshot(...)` 与 `applyOptimizationResult(...)`，允许在互斥锁外执行回环检测与 LM 求解，避免阻塞实时遥测。
 - **碰障栅格直接写回与窄通道一致性（`OccupancyGrid.kt`、`ElasticContactRecovery.kt`、`GotoRoutePlanner.kt`）**：新增 `OccupancyGrid.markCellOccupied(...)`（动态叠加层启用时优先写入叠加层以保护静态底图）；`ElasticContactRecovery` 直接将车头低矮障碍写入占据栅格；`GotoRoutePlanner.findNearestReachableGoal` 与 `isSegmentClear` 同步遵循 `flexibleNarrowPassage` 的 `0.10m` 硬核半径。
 
-### 8.3 `NavigationController` SLAM v2 运行时接线（Batch 11）
+### 8.3 `NavigationController` SLAM v2 运行时接线
 
 - **配置开关（`NavigationConfig.kt`）**：新增 `ekfPoseFusionEnabled`、`poseGraphSlamEnabled`、`persistenceMapEnabled`（默认均 `false` 保持向后兼容）与 `persistenceMapConfig`。
 - **端到端闭环接线（`NavigationController.kt`）**：
@@ -126,12 +126,12 @@
   - 新增 `adoptExternalRelocalizedPose(...)`、`extractDeskewedBeams(...)`、`relocalizeMultiFrameBnb(...)`、`optimizePoseGraphAndRebuildMap()`（锁外执行 `PoseGraphSlamBackend.solveSnapshot(...)`）、`commitVerifiedMapSnapshot(...)` 与 `rollbackMapSnapshot(...)`。
   - `SlamV2ArchitectureTest.navigationControllerWiresPersistenceErasureLockGateAndRollbackEndToEnd` 覆盖 `LOCKED` 态杂物擦除与快照回滚全链路。
 
-### 8.4 重定位置信门控与差速窄走廊脱困顾问（Batch 13）
+### 8.4 重定位置信门控与差速窄走廊脱困顾问
 
 - **重定位置信门控（`RelocalizationConfidenceGate.kt`）**：采用迟滞状态机（`UNINITIALIZED` → `ACQUIRING` → `LOCKED` → `DRIFTED` → `LOST`），要求连续 `minConsecutiveLockFrames = 3` 帧空间一致的高置信假设才进入 `LOCKED` 态，拦截对称房间误锁与「绑架机器人」位姿跳变；匹配超时（默认 `3000ms`）或非有限读数自动 fail-closed（`requiresNavigationPause = true`）。
 - **8 扇区差速窄走廊脱困顾问（`LidarCorridorEscapeAdvisor.kt`）**：面向 20×15cm 差速底盘只读分析 FM1828 8 扇区最小净空，按「通畅免脱困（`CLEAR_NO_ESCAPE`）→ 净空充足原地转向最宽扇区（`ROTATE_IN_PLACE_TO_OPEN`）→ 贴障窄角先短距保守倒车 `8–16cm` 再转向（`BACK_OUT_THEN_TURN`）→ 全向围死保持停机（`TRAPPED_HOLD_STOP`）」输出确定性建议。
 
-### 8.5 边界通道净空综合评分器（Batch 14）
+### 8.5 边界通道净空综合评分器
 
 - **通道宽度与信息增益复合评分（`FrontierPassageClearanceScorer.kt`）**：面向 20×15cm 差速底盘，在候选边界点沿 4 对正交/对角轴（`0°/180°`、`45°/225°`、`90°/270°`、`135°/315°`）探测最小通行宽度，优先选择宽敞门洞与走廊，并对窄于 `minComfortableCorridorM = 0.36m` 的缝隙施加惩罚（`tightPassagePenalty = 2.5`）；同时防御 `NaN/Inf` 分数、越界及占障中心格。
 

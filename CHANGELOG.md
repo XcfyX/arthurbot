@@ -4,14 +4,19 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [Unreleased] - 2026-12-19
 
-### Added (Batch 14: Frontier Passage Clearance Scorer)
+### Fixed — Default Profile, Gimbal MAC & Test IP Sanitization
+- Replaced personal sample values in `ScaleProfiles.DEFAULT_JSON` with neutral placeholder profiles.
+- Replaced the hardcoded Bluetooth MAC address and broadcast name in `PhilipsGimbalController.kt` and `SettingsCatalogTest.kt` with generic placeholders.
+- Standardized test IP literals across `TailscaleConfigTest.kt`, `EspHotspotSubnetTest.kt`, `RemoteHostAddressTest.kt`, `HttpBearerPolicyTest.kt`, and `RemoteConfigRoutesTest.kt` to RFC 6598 (`100.64.0.10`) and generic subnet examples.
+
+### Added — Frontier Passage Clearance Scorer
 - **Passage-Width & Information-Gain Frontier Scorer** (`core/.../planning/FrontierPassageClearanceScorer.kt`, `FrontierPassageClearanceScorerTest.kt`):
   - Added `FrontierPassageClearanceScorer` measuring minimum opposing-axis corridor width across 4 axis pairs (`0°/45°/90°/135°`), penalizing tight gaps narrower than `0.36 m` (`tightPassagePenalty = 2.5`), using `GridCellState.OCCUPIED`, and guarding against `NaN`/non-finite scores plus occupied or out-of-bounds centers.
   - Added unit tests covering wide-doorway preference over narrow slits and `NaN`/occupied/out-of-bounds guards.
 - **Documentation**:
   - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), `README.md`, and `README_EN.md`.
 
-### Added (Batch 13: Relocalization Confidence Gate & Narrow-Corridor Escape Advisor)
+### Added — Relocalization Confidence Gate & Narrow-Corridor Escape Advisor
 - **Hysteresis Relocalization Lock & Kidnapped-Robot Detector** (`core/.../mapping/RelocalizationConfidenceGate.kt`, `RelocalizationConfidenceGateTest.kt`):
   - Added `RelocalizationConfidenceGate` requiring `minConsecutiveLockFrames = 3` spatially consistent hypotheses before entering `LOCKED`, resetting on symmetric-room jumps, wrapping yaw cleanly across `±π`, detecting drift/kidnapped jumps (`DRIFTED` / `LOST`), and failing closed on stale or non-finite inputs.
 - **8-Sector Differential-Drive Escape Advisor** (`core/.../planning/LidarCorridorEscapeAdvisor.kt`, `LidarCorridorEscapeAdvisorTest.kt`):
@@ -19,7 +24,7 @@ All notable changes to **ArthurBot** are documented in this file.
 - **Documentation**:
   - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), `README.md`, and `README_EN.md`.
 
-### Added (Batch 12: Thermal & Power Safety Governor)
+### Added — Thermal & Power Safety Governor
 - **Unified Phone + Chassis Thermal & Power Safety Governor** (`core/.../safety/ThermalPowerSafetyGovernor.kt`, `ThermalPowerSafetyGovernorTest.kt`):
   - Added `ThermalPowerSafetyGovernor` enforcing fail-closed motor locking on external ESTOP, non-finite temperature readings, critical thermal/battery faults, and active charging (`CHARGING_DESKTOP_ONLY`).
   - Added hysteresis latches for thermal throttle (`42°C`/`40°C`), critical halt (`46°C`/`44°C`), and low-power return-home conservation (`<= 20%` phone or `<= 10.8V` chassis with `+3%` / `+0.25V` hysteresis), plus transition-only remote alert flags (`shouldNotifyWechat`).
@@ -29,7 +34,7 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [Unreleased] - 2026-12-18
 
-### Added (Batch 11: NavigationController SLAM v2 Runtime Wiring & E2E Test)
+### Added — NavigationController SLAM v2 Runtime Wiring & E2E Test
 - **NavigationConfig & Controller Runtime Wiring** (`core/.../facade/NavigationConfig.kt`, `NavigationController.kt`):
   - Added `ekfPoseFusionEnabled`, `poseGraphSlamEnabled`, `persistenceMapEnabled` (default `false`), and `persistenceMapConfig` to `NavigationConfig`.
   - Wired `EkfPoseTracker2D` into `SweepMapper`, synchronized `PersistenceOccupancyGrid` and `PoseGraphSlamBackend` on `loadSavedMapForRelocalization`, and gated temporary-clutter erasure sync on `relocalized == true` in `processSweep`.
@@ -37,7 +42,7 @@ All notable changes to **ArthurBot** are documented in this file.
 - **End-to-End Test & Documentation** (`SlamV2ArchitectureTest.kt`, `docs/SLAM_AND_MAPPING.md`, `README.md`, `README_EN.md`):
   - Added `navigationControllerWiresPersistenceErasureLockGateAndRollbackEndToEnd` verifying `LOCKED` clutter erasure sync and snapshot rollback on `mapper.grid` (using sanitized `mapId = "indoor_test"`).
 
-### Fixed (Batch 10: SLAM v2 Audit Hardening — Symmetry Peak Guard, Lock-Free Snapshot & Obstacle Writeback)
+### Fixed — SLAM v2 Symmetry Peak Guard, Lock-Free Snapshot & Obstacle Writeback
 - **Symmetry Peak Disambiguation & Lock-Free Pose-Graph Solve** (`core/.../mapping/SubmapAndPoseGraphSlam.kt`, `MultiFrameBranchAndBoundRelocalizer.kt`):
   - Added distinct `secondBestScore` tracking (`> 0.40 m` or `> 25°`) in `BranchAndBoundMatcher2D` and `AMBIGUOUS_SYMMETRY_PEAK` rejection (`minAmbiguityMargin = 0.04`) in `MultiFrameBranchAndBoundRelocalizer`.
   - Added custom `originXM`/`originYM` support and lock-free `GraphSnapshot`, `PoseGraphSlamBackend.solveSnapshot(...)`, and `applyOptimizationResult(...)` for off-mutex loop closure & LM optimization.
@@ -47,7 +52,7 @@ All notable changes to **ArthurBot** are documented in this file.
 - **Documentation**:
   - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), `README.md`, and `README_EN.md`.
 
-### Fixed (Batch 9: Wheel-Slip Ghost-Wall Protection & EKF Scan-Match Gating)
+### Fixed — Wheel-Slip Ghost-Wall Protection & EKF Scan-Match Gating
 - **Local Branch-and-Bound Slip Recovery** (`core/.../mapping/ScanMatcher.kt`, `GaussNewtonScanMatcher.kt`):
   - Added `scoredEndpoints`, `recoveredViaSlipSearch`, and `meanHitProbability` to `PoseRefinement`.
   - Added bounded local `BranchAndBoundPyramid2D` recovery (`±0.35m / ±35°`, `slipRecoveryTriggerMeanProb = 0.48`, `minSlipRecoveryMeanProb = 0.42`) with Gauss-Newton polish and `diagnosticsSummary()` telemetry.
@@ -60,7 +65,7 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [2026-12-17]
 
-### Added (Batch 8: SLAM v2 Core — EKF, Persistence Grid, BnB Pose-Graph & Gimbal Visual Compensation)
+### Added — SLAM v2 Core (EKF, Persistence Grid, BnB Pose-Graph & Gimbal Compensation)
 - **2D SE(2) EKF Pose Fusion** (`core/.../mapping/EkfPoseTracker2D.kt`):
   - Added `EkfPoseTracker2D` fusing odometry delta predictions with scan-match/visual/fiducial observations behind a 3-DOF chi-square Mahalanobis gate (`11.34`).
 - **Dual-Time-Scale Persistence Map** (`core/.../mapping/PersistenceOccupancyGrid.kt`):
@@ -72,7 +77,7 @@ All notable changes to **ArthurBot** are documented in this file.
 - **Documentation**:
   - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), `README.md`, and `README_EN.md`.
 
-### Added (Batch 7: Wall-Start Escape, Narrow-Passage Planning, RPP & Elastic Recovery)
+### Added — Wall-Start Escape, Narrow-Passage Planning, RPP & Elastic Recovery
 - **Wall-Start Escape & Blacklist Clock Fix** (`core/.../planning/FrontierExplorer.kt`, `facade/NavigationController.kt`):
   - Added `findNearestPassableEscapeCell` BFS fallback when starting inside a non-lethal inflation halo next to a wall or dock.
   - Changed `NavigationController.blacklistFrontierTarget` default `atMs` to `null` so callers inherit `FrontierExplorer`'s internal clock.
@@ -83,7 +88,7 @@ All notable changes to **ArthurBot** are documented in this file.
 - **Documentation**:
   - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), `README.md`, and `README_EN.md`.
 
-### Changed (Batch 6: Real-Car Dual-Battery Calibration & Continuous Local Tracking Rescue)
+### Changed — Dual-Battery Calibration & Continuous Local Tracking Rescue
 - **Dual-Battery CV Taper & SoC Drift Guard** (`core/.../safety/DualBatteryPowerGovernor.kt`, `DualBatteryPowerGovernorTest.kt`):
   - Calibrated `chassisFullTaperCurrentA` to `0.28` A to accommodate real-hardware on-dock quiescent draw (~0.17–0.20 A) during 180s CV-taper full-charge detection.
   - Added off-shunt INA226 Coulomb-counter SoC drift guard (`busV == null || busV <= threshold + 0.3`) so drifted low SoC readings cannot falsely trigger low-battery auto-dock when bus voltage is healthy.
@@ -96,7 +101,7 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [2026-12-16]
 
-### Added (Batch 5: Dual-Battery Power Governor & Universal Roam-to-Relocalize Policy)
+### Added — Dual-Battery Power Governor & Universal Roam-to-Relocalize Policy
 - **Dual-Battery Power Governance** (`core/.../safety/DualBatteryPowerGovernor.kt`, `DualBatteryPowerGovernorTest.kt`):
   - Added `DualBatteryPowerGovernor` and `PhoneChargeSysfsCommand` (`CUT_USB`, `CHARGE_PHONE`, `BYPASS_FULL`) to coordinate Android phone + 3S Li-ion chassis power off-dock (60%/85% top-up hysteresis, 10s low-voltage sag debounce) and on-dock (phone bypass at `>= 99%`, 3S CV taper full-charge detection at `>= 12.55V && |I| <= 0.15A` held `180s` before requesting auto-undock).
 - **Universal Roam-to-Relocalize Policy** (`core/.../navigation/planning/RelocalizationRoamPolicy.kt`, `RelocalizationRoamPolicyTest.kt`):
@@ -104,7 +109,7 @@ All notable changes to **ArthurBot** are documented in this file.
 - **Documentation**:
   - Added [`docs/POWER_AND_DOCKING.md`](docs/POWER_AND_DOCKING.md), cross-referenced [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md), and synchronized `README.md` / `README_EN.md`.
 
-### Changed (Batch 4: Autonomous Mind Think-Act-Speak, Privacy & Safety Hardening)
+### Changed — Autonomous Mind Think-Act-Speak, Privacy & Safety Hardening
 - **Strict Think → Act → Speak Loop** (`core/.../personality/AutonomousMindLoop.kt`):
   - Disabled premature streaming TTS during LLM inference (`onSpeechSentence = null`) and ordered `executeFilteredActions` + working-memory recording strictly before `actuator.speak(...)` so Arthur never announces actions that are blocked by safety gates.
   - Routed `SetDormSentry`, `SetFollowMode`, `RunDormPatrol`, `PerformShow`, `ActiveReshoot`, and `PerformGesture` through `safetyBlockReason(...)` before wheel or gimbal actuation.
@@ -117,13 +122,13 @@ All notable changes to **ArthurBot** are documented in this file.
   - Added unit tests in `PersonalityAgentTest.kt` for voiceprint privacy redaction, chassis low-battery wheel gating, and offline negation filtering.
   - Added [`docs/PERSONALITY_AND_MIND.md`](docs/PERSONALITY_AND_MIND.md) and synchronized `README.md` / `README_EN.md`.
 
-### Added (Batch 3: Visual Keyframe Index & Core SLAM Hardening)
+### Added — Visual Keyframe Index & Core SLAM Hardening
 - **Visual Keyframe Index & Anti-Poisoning Gate** (`core/.../mapping/VisualKeyframeIndex.kt`, `VisualRelocalizationTest.kt`):
   - Added 192-dim upper-65% illumination-normalized `VisualDescriptor` (ignoring lower-35% floor clutter), yaw-shifted `VisualKeyframeIndex` with JSON persistence, and `VisualRelocalizeGate` separating Tier-2 pose acceptance from high-confidence keyframe enrollment.
 - **Documentation**:
   - Updated [`docs/SLAM_AND_MAPPING.md`](docs/SLAM_AND_MAPPING.md) and synchronized `README.md` / `README_EN.md`.
 
-### Changed (Batch 3: Core SLAM Basin & Multi-Frame Refinement)
+### Changed — Core SLAM Basin & Multi-Frame Refinement
 - **Coarse Wall Halo & Relaxed GN Acceptance** (`core/.../mapping/GaussNewtonScanMatcher.kt`):
   - Added 4-neighbor wall halo (`0.35f`) on the coarse pyramid level to widen the gradient attraction basin from ~10 cm to ~20 cm, and tuned `minAcceptGain = 0.25`, `minAcceptRatio = 0.01`.
 - **Solid-Wall Ray-Pierce Filtering & Multi-Frame GN Refinement** (`core/.../mapping/LidarRelocalizer.kt`):
@@ -131,18 +136,18 @@ All notable changes to **ArthurBot** are documented in this file.
 
 ## [Unreleased] - 2026-12-15
 
-### Added (Batch 2: Diagnostics Exporter & OTA Hardening)
+### Added — Diagnostics Exporter & OTA Hardening
 - **Sanitized Diagnostics & Event-Log Exporter** (`app/.../diagnostics/RobotDiagnosticsExporter.kt`):
   - Added pure `RobotDiagnosticsExporter` (`exportLogs` / `exportDiagnostics`) with explicit immutable `DiagnosticsSnapshot` / `EspDiagnostics` inputs.
   - Enforces strict redaction via `diagnosticText()` (`Redaction.text`) and guarantees no preferences, tokens, session tickets, user utterances, or model replies are exported.
 - **Documentation**:
   - Added [`docs/DIAGNOSTICS_AND_OTA.md`](docs/DIAGNOSTICS_AND_OTA.md) and synchronized `README.md` / `README_EN.md`.
 
-### Fixed (Batch 2)
+### Fixed — Remote OTA Status Mapping
 - **Remote OTA HTTP Status Mapping** (`app/.../update/RemoteOtaServer.kt`):
   - Added `504 -> "Gateway Timeout"` status reason so upstream timeouts report proper HTTP 504 instead of falling back to `500 Internal Server Error`.
 
-### Added (Batch 1: SLAM, Mapping & Firmware Safety)
+### Added — SLAM, Mapping & Firmware Safety
 - **2D LiDAR Mounting Extrinsics & Motion Deskew** (`core/.../mapping/LidarMountAndDeskew.kt`, `LidarSweep.kt`, `LidarSweepParser.kt`):
   - Added `LidarMountExtrinsics` (`IDENTITY` default for synthetic tests, `MIBOT9_MEASURED` with `forwardM = -0.020, leftM = -0.010` for the reference chassis).
   - Added `LidarSweepProcessor.extractBeams` with constant-velocity intra-sweep motion deskew (using `pairedPoseLinearMps`, `pairedPoseAngularDps`, `sectorDtMs`) and isolated flying-pixel outlier filtering.
